@@ -54,7 +54,7 @@ Then the five sections:
 |---|---|---|
 | M3 (ss, cs), MPT | candidate counts per category, tree | P(correct) and the error split across response-set sizes |
 | IMM | non-target positions and distances | the error distribution as items are added around the wheel |
-| SDT mAFC, ranking | `m` | accuracy by `m` |
+| SDT mAFC, ranking | `m` | accuracy by `m`; ranking: P(rank 1) and the last rank by `m` |
 | SDT yes/no, rating | none (number of thresholds only) | ROC; the paragraph |
 | mixture2p, SDM | none | the paragraph: the model is silent on set size; the mixture weights (mixture2p) and the activation and normaliser (SDM) in the fourth panel |
 | mixture3p | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
