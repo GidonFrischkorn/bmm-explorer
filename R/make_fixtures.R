@@ -779,4 +779,77 @@ if (has_since("link_transform", "1.4.1")) {
   write_fx("links", cells)
 } else cat("links skipped: this bmm lacks link_transform()\n")
 
+# --- tcc ---------------------------------------------------------------------
+# Target confusability competition (tcc(), from bmm 1.5.0): tcc_similarity() and dtcc(). Every cell carries the
+# similarity vector bmm built (the density cells are tested on it, so a miss in the shape does not hide a miss in the
+# density) plus shape, kappa and n_options to rebuild it in JS. logp[[j]] is dtcc(log = TRUE) at the distance classes
+# 0, 1, ..., n_options / 2 for d[j]: the density depends on the error only through its distance class, so this holds
+# every value dtcc() can return for the cell. bmm integrates on a 120-node Gauss-Legendre rule (.gl_rule(120)); the
+# JS port runs on the same rule, whose nodes are written once as the first cell. bmm_source names the branch and
+# commit the cells come from (set TCC_BMM_SOURCE; the dev runner leaves it empty).
+if (has_since("dtcc", "1.5.0")) {
+  cells <- list()
+  gl <- bmm:::.gl_rule(bmm:::.tcc_gl_nodes)
+  cells[[1]] <- list(fn = ".gl_rule", args = list(n = bmm:::.tcc_gl_nodes), nodes = gl$nodes, weights = gl$weights)
+  # tcc_similarity(): both shapes, kappa from near 0 to far past the default prior's range, several wheel sizes
+  for (shape in c("vonmises", "laplace")) for (n_opt in c(360, 180, 60, 12, 4)) {
+    kappas <- if (n_opt == 360) c(1e-9, 0.01, 0.3, 1, 2.5, 8, 20, 1 / deg2rad(20), 1 / deg2rad(1), 148, 500) else c(0.01, 1, 8, 60)
+    for (k in kappas)
+      cells[[length(cells) + 1]] <- list(fn = "tcc_similarity", args = list(shape = shape, kappa = k, n_options = n_opt),
+        similarity = tcc_similarity(shape, kappa = k, n_options = n_opt))
+  }
+  # dtcc() at every distance class
+  d_grid <- c(-1.5, 0, 0.05, 0.37, 1, 2, 4, 8, 12, 30, 40)
+  dens_cell <- function(sim, d, n_opt, shape = NULL, kappa = NULL, label = NULL) {
+    x <- 2 * pi * (0:(n_opt / 2)) / n_opt
+    lp <- lapply(d, function(v) dtcc(x, d = v, similarity = sim, n_options = n_opt, log = TRUE))
+    # the density is symmetric in the error: the left side agrees with the right
+    stopifnot(identical(dtcc(-x[-1], d = d[2], similarity = sim, n_options = n_opt, log = TRUE), lp[[2]][-1]))
+    list(fn = "dtcc", args = list(shape = if (is.null(shape)) NA else shape, kappa = if (is.null(kappa)) NA else kappa,
+                          n_options = n_opt, similarity = sim, d = d, label = if (is.null(label)) NA else label),
+         logp = lp)
+  }
+  for (shape in c("vonmises", "laplace")) {
+    for (k in c(0.3, 2.5, 8, 20, 60)) {
+      f <- tcc_similarity(shape, kappa = k)
+      cells[[length(cells) + 1]] <- dens_cell(f, d_grid, 360, shape, k)
+    }
+    for (n_opt in c(180, 60, 12, 4)) for (k in c(1, 8)) {
+      f <- tcc_similarity(shape, kappa = k, n_options = n_opt)
+      cells[[length(cells) + 1]] <- dens_cell(f, d_grid, n_opt, shape, k)
+    }
+  }
+  # the example similarity of bmm's help page, and sharp ones: kappa 1/deg2rad(1) (a 1-degree Laplace) and
+  # exp(-(0:180)) - exp(-180), where a far option's integrand peaks below the window's former lower end
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("laplace", kappa = 1 / deg2rad(20)), d_grid, 360, "laplace", 1 / deg2rad(20))
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("laplace", kappa = 1 / deg2rad(1)), d_grid, 360, "laplace", 1 / deg2rad(1))
+  cells[[length(cells) + 1]] <- dens_cell(exp(-(0:180)) - exp(-180), c(0.37, 2, 12, 30), 360, label = "sharp")
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("vonmises", kappa = 500), c(0.37, 2, 12, 30), 360, "vonmises", 500)
+  # measured-looking similarities that are not a parametric shape: non-monotone, with a plateau, with zeros
+  cells[[length(cells) + 1]] <- dens_cell(pmax(0, cos(pi * (0:180) / 180 * 1.5)) * exp(-(0:180) / 90) / 1, d_grid, 360, label = "cos ripple")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, 0.5, 0), d_grid, 4, label = "n_options 4")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, 0.8, 0.8, 0.1), d_grid, 6, label = "plateau")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, rep(0, 180)), d_grid, 360, label = "similarity 0 away from the target")
+  cells[[length(cells) + 1]] <- dens_cell(rep(1, 181), c(0, 1, 5), 360, label = "similarity 1 everywhere")
+  # the response error to distance class mapping, in radians: the edges of a bin (half-way values), +-pi in one bin,
+  # errors beyond +-pi (bmm bins them modulo n_options), 0.4 bins, and the vectorised d of dtcc()
+  f <- tcc_similarity("laplace", kappa = 1 / deg2rad(20))
+  bin <- 2 * pi / 360
+  xe <- c(0, 0.4 * bin, 0.5 * bin, 0.5000001 * bin, -0.5 * bin, -0.5000001 * bin, 1, -1, pi, -pi, pi - 0.4 * bin, pi - 0.6 * bin,
+          -pi + 0.4 * bin, 2 * pi, -2 * pi, 3 * pi / 2, 90.4 * bin, -179.5 * bin, 179.5 * bin, 179.5000001 * bin)
+  ed <- c(2, 0.5, 8, 2, 2, 0, 1, 3, 2, 2, 2, 2, 2, 0.37, 2, 12, 4, 4, 4, 4)
+  cells[[length(cells) + 1]] <- list(fn = "dtcc_x", args = list(x = xe, d = ed, n_options = 360, similarity = f),
+    logd = dtcc(xe, d = ed, similarity = f, n_options = 360, log = TRUE),
+    bin = bmm:::.tcc_bin(xe, 360, "radians"))
+  xe2 <- c(0, 0.3 * 2 * pi / 12, 0.5 * 2 * pi / 12, 2 * pi * 5 / 12, 2 * pi * 6 / 12, -2 * pi * 6 / 12)
+  f12 <- tcc_similarity("vonmises", kappa = 2, n_options = 12)
+  cells[[length(cells) + 1]] <- list(fn = "dtcc_x", args = list(x = xe2, d = 1.5, n_options = 12, similarity = f12),
+    logd = dtcc(xe2, d = 1.5, similarity = f12, n_options = 12, log = TRUE), bin = bmm:::.tcc_bin(xe2, 12, "radians"))
+  # integer units: .tcc_bin(units = "bins") reduces modulo n_options onto (-n_options / 2, n_options / 2]
+  bi <- c(0, 1, -1, 179, 180, 181, -180, -181, 360, 541, -540, 3600)
+  cells[[length(cells) + 1]] <- list(fn = ".tcc_bin_units", args = list(x = bi, n_options = 360),
+    bin = bmm:::.tcc_bin(bi, 360, "bins"))
+  write_fx("tcc", cells, extra = list(bmm_source = Sys.getenv("TCC_BMM_SOURCE", "")))
+} else cat("tcc skipped: this bmm lacks dtcc()\n")
+
 cat("bmm", version, "->", out, "\n")
