@@ -84,7 +84,7 @@ function drawStats(p, s, ref, axis) {
   el("path", { d: xs.map((x, i) => `${i ? "L" : "M"}${ax(x).toFixed(1)},${sy(dens(wrapD(x - p.driftangle))).toFixed(1)}`).join(""),
     fill: "none", stroke: BLUE, "stroke-width": 3 }, svg);
   const dash = x => el("line", { x1: ax(x), x2: ax(x), y1: base - hgt - 6, y2: base, stroke: "#222", "stroke-width": 2.5, "stroke-dasharray": "5 4" }, svg);
-  dash(ref.driftangle);
+  dash(ref.mean_angle);
   el("line", { x1: ax(wrapD(p.driftangle)), x2: ax(wrapD(p.driftangle)), y1: base - hgt - 6, y2: base, stroke: "#222", "stroke-width": 2.5 }, svg);
   el("line", { x1: ax(-Math.PI), x2: ax(Math.PI), y1: base, y2: base, stroke: "#999", "stroke-width": 1.5 }, svg);
   [[-Math.PI, "−π"], [-Math.PI / 2, "−π/2"], [0, "0"], [Math.PI / 2, "π/2"], [Math.PI, "π"]].forEach(([v, t]) => {
