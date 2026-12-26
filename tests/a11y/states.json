@@ -2178,6 +2178,517 @@
      ]
     }
    ]
+  },
+  "models/psychometric_function": {
+   "states": [
+    {
+     "name": "simulate on",
+     "steps": [
+      {
+       "click": "#psy-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sim",
+       "checked",
+       true
+      ],
+      [
+       "#psy-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: task",
+     "steps": [
+      {
+       "note": "psy-task-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-task-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: sigmoid",
+     "steps": [
+      {
+       "note": "psy-sigmoid-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: midpoint",
+     "steps": [
+      {
+       "note": "psy-midpoint-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-midpoint-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: width",
+     "steps": [
+      {
+       "note": "psy-width-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-width-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: lapse",
+     "steps": [
+      {
+       "note": "psy-lapse-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-lapse-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: p",
+     "steps": [
+      {
+       "note": "psy-p-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-p-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: sim",
+     "steps": [
+      {
+       "note": "psy-sim-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sim-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "yes/no",
+     "steps": [
+      {
+       "select": [
+        "#psy-task",
+        "yesno"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#psy-task",
+       "value",
+       "yesno"
+      ],
+      [
+       "#psy-guess",
+       "visible",
+       true
+      ],
+      [
+       "#psy-p",
+       "value",
+       "0.5"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "guess ~ 1"
+      ]
+     ]
+    },
+    {
+     "name": "yes/no, note open: guess",
+     "steps": [
+      {
+       "select": [
+        "#psy-task",
+        "yesno"
+       ]
+      },
+      {
+       "note": "psy-guess-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-guess-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "m-AFC, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#psy-task",
+        "mafc"
+       ]
+      },
+      {
+       "click": "#psy-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-task",
+       "value",
+       "mafc"
+      ],
+      [
+       "#psy-m",
+       "visible",
+       true
+      ],
+      [
+       "#psy-sim-text",
+       "hidden",
+       false
+      ],
+      [
+       "#psy-code",
+       "text",
+       "guess = 1 / 4"
+      ],
+      [
+       "#psy-tiles > desc",
+       "text",
+       "4-AFC"
+      ]
+     ]
+    },
+    {
+     "name": "m-AFC, note open: m",
+     "steps": [
+      {
+       "select": [
+        "#psy-task",
+        "mafc"
+       ]
+      },
+      {
+       "note": "psy-m-info"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-m-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "logistic",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "logistic"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "logistic"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"logistic\""
+      ]
+     ]
+    },
+    {
+     "name": "gumbel_min",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "gumbel_min"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "gumbel_min"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"gumbel_min\""
+      ]
+     ]
+    },
+    {
+     "name": "gumbel_max",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "gumbel_max"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "gumbel_max"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"gumbel_max\""
+      ]
+     ]
+    },
+    {
+     "name": "weibull, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "weibull"
+       ]
+      },
+      {
+       "click": "#psy-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "weibull"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"weibull\""
+      ],
+      [
+       "#psy-curve",
+       "text",
+       "Intensity (log scale)"
+      ],
+      [
+       "#psy-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "lognormal, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "lognormal"
+       ]
+      },
+      {
+       "click": "#psy-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "lognormal"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"lognormal\""
+      ],
+      [
+       "#psy-curve",
+       "text",
+       "Intensity (log scale)"
+      ],
+      [
+       "#psy-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "loglogistic, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#psy-sigmoid",
+        "loglogistic"
+       ]
+      },
+      {
+       "click": "#psy-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#psy-sigmoid",
+       "value",
+       "loglogistic"
+      ],
+      [
+       "#psy-code",
+       "text",
+       "sigmoid = \"loglogistic\""
+      ],
+      [
+       "#psy-curve",
+       "text",
+       "Intensity (log scale)"
+      ],
+      [
+       "#psy-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "threshold undefined: P 0.98",
+     "steps": [
+      {
+       "number": [
+        "#psy-p",
+        "0.98"
+       ]
+      }
+     ],
+     "//": "Pinned summary: 2AFC, normal, the start values: the upper asymptote is 1 - 0.0474 * 0.5 = 0.976, so P = 0.98 is not reached.",
+     "expect": [
+      [
+       "#psy-readout",
+       "text",
+       "undefined"
+      ],
+      [
+       "#psy-curve > desc",
+       "text",
+       "no threshold at P = 0.98"
+      ],
+      [
+       "#psy-curve > desc",
+       "text",
+       "upper asymptote 0.98"
+      ]
+     ]
+    },
+    {
+     "name": "threshold undefined: lapse 0.2, P 0.9",
+     "steps": [
+      {
+       "number": [
+        "#psy-lapse-num",
+        "0.2"
+       ]
+      },
+      {
+       "number": [
+        "#psy-p",
+        "0.9"
+       ]
+      }
+     ],
+     "//": "Upper asymptote 1 - 0.2 * 0.5 = 0.9: P = 0.9 is on it and has no threshold.",
+     "expect": [
+      [
+       "#psy-readout",
+       "text",
+       "undefined"
+      ],
+      [
+       "#psy-curve > desc",
+       "text",
+       "no threshold at P = 0.90"
+      ]
+     ]
+    },
+    {
+     "name": "out of range: width 0",
+     "steps": [
+      {
+       "number": [
+        "#psy-width-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      "#psy-width-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: P 1",
+     "steps": [
+      {
+       "number": [
+        "#psy-p",
+        "1"
+       ]
+      }
+     ],
+     "expect": [
+      "#psy-p.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    }
+   ]
   }
  }
 }

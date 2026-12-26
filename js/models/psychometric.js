@@ -91,3 +91,30 @@ export function thresholdAt(p, { midpoint, width, guess, lapse }, sigmoid) {
   if (s.logX) dzdx /= threshold;
   return { threshold, slope: gain * dist.pdf(dist.qf(f)) * dzdx };
 }
+
+// bmm scales the default priors of midpoint and width to the intensity range R of the data (.psychometric_shape_priors()):
+// midpoint ~ normal(centre, R / 2), log width ~ normal(log(R / 2), 1), the centre and the span read on the sigmoid's own axis
+// (the log of the intensities for weibull, lognormal and loglogistic, where the midpoint intercept is on the log scale as
+// well) and rounded to 3 significant digits. [mean, sd] on the link scale of each parameter.
+const signif3 = v => +v.toPrecision(3);
+export function shapePriors([lo, hi], logX) {
+  const [a, b] = logX ? [Math.log(lo), Math.log(hi)] : [lo, hi];
+  return {
+    midpoint: [signif3((a + b) / 2), signif3((b - a) / 2)],
+    width: [signif3(Math.log((b - a) / 2)), 1]
+  };
+}
+// bmm's default prior of guess and lapse: normal(-3, 1.3) on the logit scale.
+export const RATE_PRIOR = [-3, 1.3];
+
+// The method-of-constant-stimuli design the across panel shows: seven levels, evenly spaced over the intensity range, or
+// evenly spaced in log intensity for the sigmoids that read it on the log axis.
+export const DESIGN_LEVELS = 7;
+export function designLevels([lo, hi], logX, n = DESIGN_LEVELS) {
+  return Array.from({ length: n }, (_, i) => {
+    const t = i / (n - 1);
+    return logX ? Math.exp(Math.log(lo) + t * (Math.log(hi) - Math.log(lo))) : lo + t * (hi - lo);
+  });
+}
+// Half the width of the +-2 SD band of an observed proportion out of n trials at probability p.
+export const bandHalf = (p, n) => 2 * Math.sqrt(p * (1 - p) / n);

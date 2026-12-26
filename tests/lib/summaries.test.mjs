@@ -204,3 +204,18 @@ test("SDT yes/no and rating", () => {
   assert.equal(r["sdtrating-roc"], "ROC with 2 points; the strictest threshold gives hit rate 0.50 at false-alarm rate 0.20.");
   assert.equal(r["sdtrating-bars"], "Most likely rating: 1 on noise trials, 3 on signal trials; rating 3 gets 0.20 of noise and 0.50 of signal responses.");
 });
+
+test("psychometric function summaries: the threshold, and its absence outside the asymptotes", () => {
+  const base = { q: { task: "2afc", m: 4, sigmoid: "normal" }, range: [0, 1], asym: [0.5, 0.976], p: 0.75, psiMid: 0.738,
+    levels: [0, 0.5, 1], probs: [0.5, 0.738, 0.976], ns: [10, 40, 160], sampled: null };
+  const s = S.psychometricSummaries({ ...base, thr: { threshold: 0.509, slope: 1.25 } });
+  assert.equal(s["psy-tiles"], "One trial: a 2AFC trial with the stimulus in one of two intervals.");
+  assert.equal(s["psy-curve"], "P(positive response) against intensity from 0 to 1 under the normal sigmoid, lower asymptote 0.50, " +
+    "upper asymptote 0.98, 0.74 at the midpoint; threshold at P = 0.75 is intensity 0.509, slope 1.25 per unit.");
+  assert.match(s["psy-across"], /^Observed proportion at 3 intensities from 0 to 1: expected 0\.50, 0\.74, 0\.98, with a band of two SD that narrows .* from 10 to 160\.$/);
+  const none = S.psychometricSummaries({ ...base, p: 0.98, thr: { threshold: null, slope: null }, sampled: [0.4, 0.7, 1] });
+  assert.match(none["psy-curve"], /no threshold at P = 0\.98: it lies outside the asymptotes\.$/);
+  assert.match(none["psy-across"], / Sample: 0\.40, 0\.70, 1\.00\.$/);
+  assert.match(S.psychometricSummaries({ ...base, q: { task: "mafc", m: 4, sigmoid: "weibull" }, thr: { threshold: null } })["psy-tiles"], /^One trial: a 4-AFC/);
+  assert.match(S.psychometricSummaries({ ...base, q: { task: "yesno", m: 4, sigmoid: "normal" }, thr: { threshold: null } })["psy-tiles"], /yes\/no trial/);
+});

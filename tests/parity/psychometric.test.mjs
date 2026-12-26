@@ -5,8 +5,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadFixtureSince, assertClose, assertCloseRel, closeError, relScale, SAMPLE_LIMIT } from "./helpers.mjs";
 import {
-  PSYCHOMETRIC_SIGMOIDS, zConstants, psychometricZ, xAt, psychometricLogProbs, dpsychometric, psychometricProb, lapseWH, thresholdAt
+  PSYCHOMETRIC_SIGMOIDS, zConstants, psychometricZ, xAt, psychometricLogProbs, dpsychometric, psychometricProb, lapseWH, thresholdAt,
+  shapePriors, RATE_PRIOR, designLevels, bandHalf
 } from "../../js/models/psychometric.js";
+import { levelSample } from "../../js/lib/simulate.js";
+import { uniforms } from "../../js/lib/random.js";
 
 // Log densities: 1e-10 absolute up to |value| 1e3 and relative beyond (assertCloseRel, the SDT convention): the tail
 // cells at z = -200 reach log P near -1e87 under Gumbel noise. Thresholds and slopes are on the natural scale and are
@@ -142,4 +145,46 @@ test("simulate_psychometric: the probabilities, and bmm's samples against them",
     if (SAMPLE_LIMIT * se < 1 / c.n) assert.equal(c.p, Math.round(p), `${label}: share ${c.p}, exact ${p}`);
     else assert.ok(Math.abs(c.p - p) <= SAMPLE_LIMIT * se, `${label}: share ${c.p}, exact ${p}, ${((c.p - p) / se).toFixed(2)} SE`);
   }
+});
+
+// The page's sampler against the exact probability: one sample against a fixed value. The cell's seed gives 1e5 uniforms, the
+// page's one-level sample is the share below the probability, within SAMPLE_LIMIT SE (or equal to round(p) where that limit is below
+// one trial).
+test("levelSample() draws shares at the exact probabilities of bmm's cells (one sample against a fixed value)", { skip }, () => {
+  for (const c of sim.cells) {
+    const a = c.args, p = psychometricProb(a.intensity, a.midpoint, a.width, a.guess, a.lapse, c.sigmoid), se = Math.sqrt(p * (1 - p) / c.n);
+    const got = levelSample([p], uniforms(c.n, c.seed))[0];
+    if (SAMPLE_LIMIT * se < 1 / c.n) assert.equal(got, Math.round(p), `${c.sigmoid}: ${got} vs ${p}`);
+    else assert.ok(Math.abs(got - p) <= SAMPLE_LIMIT * se, `${c.sigmoid} ${JSON.stringify(a)}: share ${got}, exact ${p}, ${((got - p) / se).toFixed(2)} SE`);
+  }
+});
+
+test("levelSample() deals the uniforms to the levels in turn, and a larger sample keeps the smaller one's trials", () => {
+  const us = uniforms(7 * 160, 296), probs = [0.1, 0.3, 0.5, 0.7, 0.9, 0.2, 0.8];
+  const big = levelSample(probs, us), small = levelSample(probs, us.slice(0, 7 * 40));
+  assert.equal(big.length, 7);
+  probs.forEach((p, k) => {
+    const mine = us.filter((_, i) => i % 7 === k);
+    assert.equal(big[k], mine.filter(u => u < p).length / 160);
+    assert.equal(small[k], mine.slice(0, 40).filter(u => u < p).length / 40);
+    assert.ok(Math.abs(big[k] - p) <= SAMPLE_LIMIT * Math.sqrt(p * (1 - p) / 160), `level ${k}: ${big[k]} vs ${p}`);
+  });
+});
+
+// The slider ranges: bmm's default priors for data spanning 0 to 1 (and 0.01 to 1 on the log axis), as printed by
+// default_prior(bmf(midpoint ~ 1, width ~ 1, lapse ~ 1), ...) on bmm develop for those data.
+test("shapePriors() reproduces bmm's default priors for the page's intensity ranges", () => {
+  assert.deepEqual(shapePriors([0, 1], false), { midpoint: [0.5, 0.5], width: [-0.693, 1] });
+  assert.deepEqual(shapePriors([0.01, 1], true), { midpoint: [-2.3, 2.3], width: [0.834, 1] });
+  assert.deepEqual(RATE_PRIOR, [-3, 1.3]);
+});
+
+test("the constant-stimuli design: seven levels over the range, evenly or in log steps, and the +-2 SD band", () => {
+  const lin = designLevels([0, 1], false), log = designLevels([0.01, 1], true);
+  assert.equal(lin.length, 7);
+  assert.ok(Math.abs(lin[3] - 0.5) < 1e-15 && lin[0] === 0 && lin[6] === 1);
+  assert.ok(Math.abs(log[0] - 0.01) < 1e-15 && Math.abs(log[3] - 0.1) < 1e-15 && Math.abs(log[6] - 1) < 1e-15);
+  assert.ok(Math.abs(bandHalf(0.5, 100) - 0.1) < 1e-15);
+  assert.equal(bandHalf(0, 40), 0);
+  assert.equal(bandHalf(1, 40), 0);
 });

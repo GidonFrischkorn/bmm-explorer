@@ -63,6 +63,7 @@ website:
           - models/sdt_mafc.qmd
           - models/sdt_rating.qmd
           - models/sdt_ranking.qmd
+          - models/psychometric_function.qmd
       - section: "Response times"
         contents:
           - models/ezdm.qmd

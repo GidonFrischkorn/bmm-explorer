@@ -58,6 +58,7 @@ Then the five sections:
 | SDT yes/no, rating | none (number of thresholds only) | ROC; the paragraph |
 | mixture2p, SDM | none | the paragraph: the model is silent on set size; the mixture weights (mixture2p) and the activation and normaliser (SDM) in the fourth panel |
 | mixture3p | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
+| psychometric function | stimulus intensity, row by row (`n_trials` sets only the binomial spread; the guess rate is a property of the task) | the observed proportion at seven constant-stimuli intensities, expected value and ± 2 SD at 10, 40 and 160 trials per level |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
 
@@ -118,6 +119,8 @@ the new page, a redraw under 16 ms measured in the browser, no AI-pattern vocabu
   before the next deployment.
 - Each new page answers the question every page answers: which task settings enter the likelihood
   (for TCC the similarity function and the set size, for the psychometric functions the stimulus level).
+- `psychometric_function` (bmm 1.5.0, E14d): `models/psychometric_function.qmd`, `js/models/psychometric.js`, fixtures
+  `psychometric.json` and `simulate_psychometric.json`; built against bmm develop, deployed once CRAN has the model.
 - The circular mixture rewrite in bmm's development branches adds versions to `mixture2p` and
   `mixture3p` (`slot` and `slot_averaging`, with a capacity `K` and, in `mixture3p`, a target
   weight); the default `simple` version keeps bmm 1.4's `thetat` and `thetant`. The versions and

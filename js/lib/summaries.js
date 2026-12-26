@@ -245,3 +245,25 @@ export function cswaldSummaries(v, q) {
     "cswald-ddm": `This model's densities over those of the diffusion decision model with matching parameters, ${pars}.`
   };
 }
+
+// The psychometric function page. q: { task, m, sigmoid }; range: the intensity axis [lo, hi]; asym: [lower, upper]
+// asymptotes; thr: { threshold, slope } from thresholdAt() (null threshold: undefined) at p; psiMid: psi at the midpoint;
+// levels, probs: the design's intensities and their probabilities; ns: the trial counts of the bands; sampled: the
+// sample's proportions or null.
+const num3 = v => String(+v.toPrecision(3));
+export function psychometricSummaries({ q, range, asym, p, thr, psiMid, levels, probs, ns, sampled }) {
+  const taskText = q.task === "yesno" ? "a yes/no trial: the stimulus, or none, and the observer answers yes or no"
+    : q.task === "2afc" ? "a 2AFC trial with the stimulus in one of two intervals"
+    : `${q.m === 8 ? "an" : "a"} ${q.m}-AFC trial with the stimulus in one of ${q.m} alternatives`;
+  const where = thr.threshold === null
+    ? `no threshold at P = ${fmt(p)}: it lies outside the asymptotes`
+    : `threshold at P = ${fmt(p)} is intensity ${num3(thr.threshold)}, slope ${num3(thr.slope)} per unit`;
+  return {
+    "psy-tiles": `One trial: ${taskText}.`,
+    "psy-curve": `P(positive response) against intensity from ${num3(range[0])} to ${num3(range[1])} under the ${q.sigmoid} sigmoid, ` +
+      `lower asymptote ${fmt(asym[0])}, upper asymptote ${fmt(asym[1])}, ${fmt(psiMid)} at the midpoint; ${where}.`,
+    "psy-across": `Observed proportion at ${levels.length} intensities from ${num3(levels[0])} to ${num3(levels.at(-1))}: expected ` +
+      `${probs.map(v => fmt(v)).join(", ")}, with a band of two SD that narrows as the trials per level grow from ${ns[0]} to ${ns.at(-1)}.` +
+      (sampled ? ` Sample: ${sampled.map(v => fmt(v)).join(", ")}.` : "")
+  };
+}
