@@ -1,6 +1,6 @@
 // Page script for models/tcc.qmd: tcc(), the target confusability competition model (Schurgin et al., 2020) with independent
 // normal noise, continuous report. The likelihood is the probability of the option a response falls on, among n_options.
-import { tccSimilarity, tccLogpByDistance, tccBin, tccSample, tccStats, tccSampleStats } from "../models/tcc.js";
+import { TCC_D_VALID_MAX, tccSimilarity, tccLogpByDistance, tccBin, tccSample, tccStats, tccSampleStats } from "../models/tcc.js";
 import { tccCode } from "../lib/tcc-code.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { circularPlot, CIRC_X, DEG } from "../lib/circular-plot.js";
@@ -43,7 +43,7 @@ const within = (lp, n) => tccStats(lp, n).within;
 
 function problems(p) {
   const out = [];
-  if (!inRange(p.d, 0, Infinity)) out.push([["d"], "d must be a number ≥ 0."]);
+  if (!inRange(p.d, 0, TCC_D_VALID_MAX)) out.push([["d"], `d must be a number from 0 to ${TCC_D_VALID_MAX}: above that the quadrature no longer sums the probabilities to 1.`]);
   if (!(p.kappa > 0 && Number.isFinite(p.kappa))) out.push([["kappa"], "kappa must be a number > 0."]);
   return out;
 }

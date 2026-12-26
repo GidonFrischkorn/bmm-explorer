@@ -27,7 +27,7 @@ toc: false
             <label><input type="radio" name="tcc-shape" value="vonmises"> vonmises</label>
           </div>
           <div class="ex-label"><label for="tcc-kappa">kappa, width of the similarity</label><button type="button" class="ex-info" aria-controls="tcc-kappa-info">i</button></div>
-          <div class="ex-info-pop" id="tcc-kappa-info" hidden>The rate (<code>"laplace"</code>) or concentration (<code>"vonmises"</code>) of the similarity shape: a higher <code>kappa</code> makes it fall faster, so fewer options near the target share its signal. It is an input of the model, not a parameter: take it from other data or from theory, not from the responses at hand. At the start, raising <code>kappa</code> from 2.86 to 8 lowers the share of responses within ±20° of the target from 0.69 to 0.52: with a sharper similarity the target competes alone, and at <code>d</code> = 1.65 the strongest of 359 noise signals often beats it.</div>
+          <div class="ex-info-pop" id="tcc-kappa-info" hidden>The rate (<code>"laplace"</code>) or concentration (<code>"vonmises"</code>) of the similarity shape: a higher <code>kappa</code> makes it fall faster, so fewer options near the target share its signal. It is an input of the model, not a parameter: take it from other data or from theory, not from the responses at hand. At the start, raising <code>kappa</code> from 2.86 to 8 lowers the share of responses within ±20° of the target from 0.69 to 0.52: with a sharper similarity the target competes alone, and at <code>d</code> = 1.65 the strongest of the other 359 options often beats it.</div>
           <input type="range" id="tcc-kappa">
           <input type="number" id="tcc-kappa-num" aria-label="kappa">
         </div>
@@ -125,8 +125,9 @@ evenly in log units; the number field shows natural units, from $e^{-2.5} = 0.08
 the prior median $e^{0.5} = 1.65$. bmm's help page reports values of `d` from 0.6 to 2.0 for set sizes 1 to 8 with the
 Laplace similarity of its example. `kappa` is fixed in `tcc()` and has no prior: its slider runs from 0.1 to 100
 on a log scale, a range this page chooses, and the start is 2.86, bmm's example of a Laplace similarity that falls by
-a factor $e$ over 20 degrees (`1 / deg2rad(20)`). Typed values outside the slider range are used as long as `d` is 0 or
-more and `kappa` is above 0. The default `d_max` of 30 in `tcc()` is the upper end of the grid the fit reads its
+a factor $e$ over 20 degrees (`1 / deg2rad(20)`). Typed values outside the slider range are used as long as `d` is between 0 and 40 and `kappa` is above 0.
+Above `d` = 40 the quadrature that `dtcc()` runs (and the page with it) no longer sums the probabilities to 1: the sum is off by 3.6e-6 at
+`d` = 500 and by 2.5e-3 at 1000, so the page treats larger values as out of range. The default `d_max` of 30 in `tcc()` is the upper end of the grid the fit reads its
 probabilities from; `dtcc()` has no such limit, and the page warns when `d` passes it. Reset returns everything to the
 starting values.
 
@@ -134,8 +135,8 @@ Whether a sharper similarity (a larger `kappa`) narrows the responses depends on
 target's own signal beats the distant options reliably, and a sharper similarity narrows the errors: with the Laplace
 shape at `d` = 6, the mean |error| is 2.0° at `kappa` = 2.86 and 0.7° at `kappa` = 8. When `d` is small, the target
 hardly stands out from the noise, and a sharper similarity gives its neighbours less of the target's signal, so the
-errors widen: at the start (`d` = 1.65) the mean |error| is 29.7° at `kappa` = 2.86 and 49.8° at `kappa` = 8. In between
-the effect changes sign; at `d` = 4 the mean |error| is 3.2° at `kappa` = 2.86, 1.9° at 8 and 8.0° at 30.
+errors widen: at the start (`d` = 1.65) the mean |error| is 29.7° at `kappa` = 2.86 and 49.8° at `kappa` = 8. At `d` = 4
+the sign changes across `kappa`: the mean |error| is 3.2° at `kappa` = 2.86, 1.9° at 8 and 8.0° at 30, so a sharper similarity first narrows the errors and then widens them.
 
 ## Across task settings
 

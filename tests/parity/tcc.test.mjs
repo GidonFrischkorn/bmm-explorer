@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadFixtureSince, assertCloseRel, assertClose } from "./helpers.mjs";
-import { glRule, TCC_GL_NODES, tccSimilarity, tccBin, tccBinUnits, tccLogpByDistance, dtcc, tccClassProbs, tccSample, tccStats, tccSampleStats } from "../../js/models/tcc.js";
+import { glRule, TCC_D_VALID_MAX, TCC_GL_NODES, tccSimilarity, tccBin, tccBinUnits, tccLogpByDistance, dtcc, tccClassProbs, tccSample, tccStats, tccSampleStats } from "../../js/models/tcc.js";
 import { uniforms } from "../../js/lib/random.js";
 
 // Log probability masses, 1e-10 absolute up to |value| 1e3 and 1e-13 relative beyond (assertCloseRel). The port runs on
@@ -138,3 +138,30 @@ if (fx) {
     assert.equal(tccSimilarity("vonmises", 2.86)[20].toFixed(2), "0.84");
   });
 }
+
+// The d the page accepts keeps bmm's quadrature usable: the class probabilities sum to 1 within 1e-6 for every similarity
+// the page offers (both shapes, kappa 0.1 to 100, every wheel of the across panel) up to TCC_D_VALID_MAX. The worst error is
+// bmm's own (1e-8 at d up to 2, 5e-7 at d 40 for a flat von Mises); beyond d 300 it reaches 3.6e-6 at 500 and 2.4e-3 at 1000.
+test("the class probabilities sum to 1 over the d the page accepts, and not far above it", () => {
+  const total = (d, shape, kappa, n) => tccClassProbs(tccLogpByDistance(d, tccSimilarity(shape, kappa, n))).reduce((a, b) => a + b, 0);
+  let worst = 0;
+  for (const shape of ["laplace", "vonmises"]) for (const kappa of [0.1, 0.3, 1, 2.86, 8, 30, 100]) for (const n of [12, 36, 72, 180, 360])
+    for (const d of [0, 0.08, 1.65, 4, 12, 33.1, TCC_D_VALID_MAX]) worst = Math.max(worst, Math.abs(total(d, shape, kappa, n) - 1));
+  console.log(`class probabilities sum to 1 within ${worst.toExponential(1)} for d up to ${TCC_D_VALID_MAX}`);
+  assert.ok(worst < 1e-6, `worst ${worst}`);
+  assert.ok(Math.abs(total(1000, "laplace", 2.86, 360) - 1) > 1e-4, "d 1000 is the case the cap excludes");
+});
+
+// The numbers the page's prose quotes (d 1.65, laplace kappa 2.86 unless stated), from the port that the fixtures hold to bmm.
+test("the numbers quoted in the page text", () => {
+  const stats = (d, shape, kappa, n) => tccStats(tccLogpByDistance(d, tccSimilarity(shape, kappa, n)), n);
+  const within = n => stats(1.65, "laplace", 2.86, n).within.toFixed(2);
+  assert.deepEqual([12, 36, 72, 180, 360].map(within), ["0.49", "0.55", "0.58", "0.64", "0.69"]);
+  assert.equal(stats(1.65, "laplace", 8, 360).within.toFixed(2), "0.52");
+  assert.equal(stats(4, "laplace", 2.86, 360).within.toFixed(2), "1.00");
+  const meanAbs = (d, k) => stats(d, "laplace", k, 360).meanAbs.toFixed(1);
+  assert.deepEqual([meanAbs(1.65, 2.86), meanAbs(1.65, 8), meanAbs(6, 2.86), meanAbs(6, 8)], ["29.7", "49.8", "2.0", "0.7"]);
+  assert.deepEqual([2.86, 8, 30].map(k => meanAbs(4, k)), ["3.2", "1.9", "8.0"]);
+  assert.equal(Math.exp(-2.5).toFixed(2), "0.08");
+  assert.equal(Math.exp(3.5).toFixed(0), "33");
+});

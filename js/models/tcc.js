@@ -34,6 +34,10 @@ export function glRule(n) {
   return { nodes, weights };
 }
 
+// The largest d the page accepts. bmm's 120-node rule sums the class probabilities to 1 within 1e-8 at d up to 2 and
+// within 5e-7 at 40 for the similarities the page offers; the error grows with d (4e-11 at d 300 for a sharp
+// similarity, 3.6e-6 at 500, a probability above 1 at 1000, all zero at 1e6), and bmm's dtcc() does the same.
+export const TCC_D_VALID_MAX = 40;
 export const TCC_GL_NODES = 120;   // bmm's .tcc_gl_nodes
 let rule120;
 const tccRule = () => rule120 ??= glRule(TCC_GL_NODES);

@@ -2247,6 +2247,22 @@
      ]
     },
     {
+     "name": "out of range: d 500",
+     "//": "The quadrature sums the class probabilities to 1 within 5e-7 up to d 40 and is off by 3.6e-6 at d 500.",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "500"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-d-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
      "name": "out of range: kappa 0",
      "steps": [
       {
