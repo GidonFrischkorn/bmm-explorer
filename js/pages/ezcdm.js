@@ -167,7 +167,7 @@ function drawAcross(p, s, b) {
     el("text", { x: rSc.sx(lx(n)), y: H - 26, "text-anchor": "middle", class: "tick" }, svg).textContent = String(n);
   });
   el("text", { x: (m.l + W - m.r) / 2, y: H - 2, "text-anchor": "middle", class: "axis-label" }, svg).textContent = "n_trials (log scale)";
-  el("line", { x1: rSc.sx(lx(p.n_trials)), x2: rSc.sx(lx(p.n_trials)), y1: 10, y2: H - 46, stroke: "#222", "stroke-width": 2, "stroke-dasharray": "5 4" }, svg);
+  el("line", { x1: rSc.sx(lx(p.n_trials)), x2: rSc.sx(lx(p.n_trials)), y1: 10, y2: H - 46, stroke: "#222", "stroke-width": 2, "stroke-dasharray": "2 4", "stroke-linecap": "round" }, svg);
 }
 
 // R code: plain ASCII digits and minus, so the snippet pastes into R unchanged. The statistics are rounded as printed

@@ -61,3 +61,12 @@ for (const [name, v, vals] of STATES) {
     assert.deepEqual(bad(), []);
   });
 }
+
+// The two kinds of reference mark are told apart: dashed lines in the statistics panel (the prediction at the starting
+// values, one for mean_angle and one for mean_rt), a dotted vertical line in the trial-count panel (current n_trials).
+test("reference marks: dashed in the statistics panel, dotted in the trial-count panel", () => {
+  set("ezcdm-n-num", 100); pick("3par");
+  const dashes = svg => ids[svg].all().filter(n => n.tag === "line").map(n => n.attrs["stroke-dasharray"]).filter(Boolean);
+  assert.deepEqual(dashes("ezcdm-stats"), ["5 4", "5 4"]);
+  assert.deepEqual(dashes("ezcdm-across"), ["2 4"]);
+});

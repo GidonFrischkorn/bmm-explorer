@@ -60,14 +60,14 @@ toc: false
     <svg id="ezcdm-stats" role="img" aria-label="Predicted density of the response angle, and the mean response time with one standard deviation either side, split into non-decision time and decision time"></svg>
     <div class="ex-legend">Curve: density of the response angle; solid line: <code>mean_angle</code> = <code>driftangle</code>.
       Grey: <code>ndt</code>; coloured: mean decision time; whiskers: ±1 SD of the rt, cut off at 0 s.
-      Dashed: prior means.</div>
+      Dashed: <code>mean_angle</code> and <code>mean_rt</code> at the sliders' starting values.</div>
   </section>
 
   <section class="ex-panel ex-p-across" aria-label="Across trial counts">
     <div class="ex-panel-title">Across trial counts</div>
     <svg id="ezcdm-across" role="img" aria-label="Range of the observed mean cosine of the response angles and of the observed mean response time, plus or minus two standard deviations, against the number of trials per cell"></svg>
     <div class="ex-legend">Bands: ±2 SD of what one cell of <code>n_trials</code> trials would show, around the
-      prediction (line). Dashed: the current <code>n_trials</code>.</div>
+      prediction (line). Dotted vertical line: the current <code>n_trials</code>.</div>
   </section>
 </div>
 ```
@@ -79,7 +79,7 @@ the circular diffusion model of continuous report ([Smith, 2016](https://doi.org
 summary statistics instead of single trials. Evidence is a point in a plane. It starts at the centre of a disk and
 drifts with noise, with a drift vector of length `drift` in the direction `driftangle`; the response is made when it
 first reaches the circle of radius `bound`, and the angle at which it reaches the circle is the response angle. The
-response time adds the non-decision time `ndt`. Both are in units of the noise, fixed at 1. The model has no
+response time adds the non-decision time `ndt`, in seconds. `drift` and `bound` are in units of the noise, which the model fixes at 1. The model has no
 variability of the parameters across trials.
 
 Two results make it closed-form. The response angle is independent of the decision time and follows a von Mises
@@ -101,8 +101,9 @@ estimates it.
 
 One trial is a response on a circle, such as the colour reproduced on a wheel, with the response time recorded. The
 model never sees the trials: it takes, for each cell of the design (a participant in a condition), the number of
-trials `n_trials`, the circular mean `mean_angle` and the circular variance `var_angle` (one minus the mean resultant
-length) of the response angles, in radians, and the mean `mean_rt` and variance `var_rt` of the response times, in
+trials `n_trials`, the circular mean `mean_angle` (in radians) and the circular variance `var_angle` (one minus the mean resultant
+length, between 0 and 1) of the response angles, measured from the target: response minus target, so that
+`driftangle` = 0 means responses centred on the target, and the mean `mean_rt` and variance `var_rt` of the response times, in
 seconds. [`ezcdm_summary_stats()`](https://venpopov.com/bmm/articles/bmm_ezcdm.html) computes them from trial-level
 data. The task panel draws the disk of the parameters: the start at the centre, the bound as a circle, the drift as a
 vector, and the target direction as the dotted line. It is a picture of the parameters, with the bound and the drift
