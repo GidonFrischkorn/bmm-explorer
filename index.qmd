@@ -27,6 +27,10 @@ after the first names a model above it and says what it adds to that model or do
     fall as items are added?
   - [`sdm`](models/sdm.qmd): an alternative to the mixture models, with no separate guessing parameter:
     guessing is the limit of weak memory. How strong is memory and how precise, in one distribution?
+  - [`tcc`](models/tcc.qmd): an alternative to the mixture models and the SDM that treats the response as
+    a choice among the options on the wheel: the option with the strongest memory-match signal wins, and
+    the similarity of the options to the target is given, not estimated. How strong is memory, and how
+    many options crowd the target?
 - **A choice among candidates**, such as recalling a cued item from a list when the response set is
   shown
   - [`m3`](models/m3.qmd): recall as a competition of activations. How strongly do the correct item, the
@@ -72,6 +76,9 @@ The same models by family, with what each page shows.
   non-targets split the same weight.
 - [Signal discrimination model (`sdm`)](models/sdm.qmd): one distribution with a memory strength and a
   precision, and no separate guessing parameter. No task setting enters the likelihood.
+- [Target confusability competition model (`tcc`)](models/tcc.qmd): the response is the option with the
+  strongest memory-match signal, given a similarity of every option to the target. The number of options on
+  the wheel is part of the model; set size enters only through `d`.
 
 ### Categorical decision tasks
 

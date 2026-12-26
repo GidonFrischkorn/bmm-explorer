@@ -786,7 +786,7 @@ if (has_since("link_transform", "1.4.1")) {
 # 0, 1, ..., n_options / 2 for d[j]: the density depends on the error only through its distance class, so this holds
 # every value dtcc() can return for the cell. bmm integrates on a 120-node Gauss-Legendre rule (.gl_rule(120)); the
 # JS port runs on the same rule, whose nodes are written once as the first cell. bmm_source names the branch and
-# commit the cells come from (set TCC_BMM_SOURCE; the dev runner leaves it empty).
+# commit the cells come from (set BMM_FIXTURE_SOURCE; the dev runner leaves it empty).
 if (has_since("dtcc", "1.5.0")) {
   cells <- list()
   gl <- bmm:::.gl_rule(bmm:::.tcc_gl_nodes)
@@ -849,7 +849,34 @@ if (has_since("dtcc", "1.5.0")) {
   bi <- c(0, 1, -1, 179, 180, 181, -180, -181, 360, 541, -540, 3600)
   cells[[length(cells) + 1]] <- list(fn = ".tcc_bin_units", args = list(x = bi, n_options = 360),
     bin = bmm:::.tcc_bin(bi, 360, "bins"))
-  write_fx("tcc", cells, extra = list(bmm_source = Sys.getenv("TCC_BMM_SOURCE", "")))
+  write_fx("tcc", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "")))
 } else cat("tcc skipped: this bmm lacks dtcc()\n")
+
+# --- tcc_counts --------------------------------------------------------------
+# The count sampler of the tcc page held to rtcc(): per cell the probability of each distance class 0, ..., n_options / 2
+# (dtcc(), exp of the log probability of one option) and bmm's sample of 1e5 trials as shares of each class (|offset| in
+# options, a trial at distance k, 0 < k < n_options / 2, falls on either side). seed is set before rtcc().
+if (has_since("rtcc", "1.5.0")) {
+  cnt_n <- 1e5
+  cells <- list()
+  for (g in list(list(shape = "laplace", kappa = 1 / deg2rad(20), n_options = 360, d = 2),
+                 list(shape = "vonmises", kappa = 8, n_options = 360, d = exp(.5)),
+                 list(shape = "laplace", kappa = 2.86, n_options = 180, d = 0.5),
+                 list(shape = "vonmises", kappa = 3, n_options = 72, d = 5),
+                 list(shape = "laplace", kappa = 1, n_options = 36, d = 12),
+                 list(shape = "vonmises", kappa = 2, n_options = 12, d = 1.5))) {
+    seed <- 5900 + length(cells) + 1
+    f <- tcc_similarity(g$shape, kappa = g$kappa, n_options = g$n_options)
+    half <- g$n_options / 2
+    x <- 2 * pi * (0:half) / g$n_options
+    probs <- dtcc(x, d = g$d, similarity = f, n_options = g$n_options)
+    set.seed(seed)
+    y <- rtcc(cnt_n, d = g$d, similarity = f, n_options = g$n_options)
+    k <- abs(round(y * g$n_options / (2 * pi)))
+    p <- tabulate(k + 1, nbins = half + 1) / cnt_n
+    cells[[length(cells) + 1]] <- list(fn = "tcc", seed = seed, n = cnt_n, args = g, probs = probs, p = p)
+  }
+  write_fx("tcc_counts", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "")))
+} else cat("tcc_counts skipped: this bmm lacks rtcc()\n")
 
 cat("bmm", version, "->", out, "\n")

@@ -245,3 +245,18 @@ export function cswaldSummaries(v, q) {
     "cswald-ddm": `This model's densities over those of the diffusion decision model with matching parameters, ${pars}.`
   };
 }
+
+// TCC: q is { d, kappa, shape, n } (n options on the wheel); target the probability of the target's own option, within the
+// share of responses within deg degrees; across the share for each of the options counts in ns.
+export function tccSummaries({ q, target, within, deg, ns, across }) {
+  const k = ns.length - 1, at = ns.indexOf(q.n);
+  return {
+    "tcc-wheel": `Colour wheel with the target's colour at the top and the similarity of each of the ${q.n} options to it, 1 at the target ` +
+      `and falling to 0 opposite it (${q.shape} shape, kappa ${fmt(q.kappa)}).`,
+    "tcc-density": `Probability of each of the ${q.n} response options at d ${fmt(q.d)} with a ${q.shape} similarity of kappa ${fmt(q.kappa)}: ` +
+      `the target's own option ${prob(target)}, ${share(within)} of responses within ${deg} degrees of the target.`,
+    "tcc-across": `Share of responses within ${deg} degrees of the target across ${list(ns.map(String))} response options at d ${fmt(q.d)}: ` +
+      `${share(across[0])} with ${ns[0]} options and ${share(across[k])} with ${ns[k]}` +
+      (at >= 0 && at !== 0 && at !== k ? `, ${share(across[at])} at the ${q.n} on the page.` : ".")
+  };
+}

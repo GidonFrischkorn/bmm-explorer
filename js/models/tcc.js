@@ -103,3 +103,43 @@ export function dtcc(x, d, similarity, nOptions = 360, log = true) {
   const res = log ? out : out.map(Math.exp);
   return Array.isArray(x) || Array.isArray(d) ? res : res[0];
 }
+
+// Probability of each distance class 0, ..., n / 2 from the log probabilities of one option, as the response
+// distribution: a class strictly between the two ends has an option on each side of the target.
+export const tccClassProbs = logp => logp.map((v, k) => Math.exp(v) * (k === 0 || k === logp.length - 1 ? 1 : 2));
+
+// A sample of signed option offsets, one per uniform: a trial falls on the first option, in the order
+// -n/2 + 1, ..., n/2, whose cumulative probability exceeds its uniform (the count-sampler pattern: bmm's rtcc() draws
+// the offsets from these probabilities). A slider move shifts the boundaries under the same uniforms. The
+// probabilities are renormalised, as sample(prob = ) does.
+export function tccSample(logp, nOptions, us) {
+  const half = nOptions / 2, cum = [];
+  let total = 0;
+  for (let off = -half + 1; off <= half; off++) { total += Math.exp(logp[Math.abs(off)]); cum.push(total); }
+  return us.map(u => {
+    const r = u * total;
+    let lo = 0, hi = cum.length - 1;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] > r) hi = mid; else lo = mid + 1; }
+    return lo - half + 1;
+  });
+}
+
+// Exact statistics of the response error under logp (degrees): mean |error| and the share within +-window degrees
+// (an option counts when its centre is within the window), and the same for a sample of offsets.
+export function tccStats(logp, nOptions) {
+  const step = 360 / nOptions, half = nOptions / 2;
+  let meanAbs = 0, within = 0;
+  logp.forEach((v, k) => {
+    const p = Math.exp(v) * (k === 0 || k === half ? 1 : 2);
+    meanAbs += p * k * step;
+    if (k * step <= 20 + 1e-9) within += p;
+  });
+  return { meanAbs, within };
+}
+export function tccSampleStats(offsets, nOptions) {
+  const step = 360 / nOptions, n = offsets.length;
+  return {
+    meanAbs: offsets.reduce((s, o) => s + Math.abs(o) * step, 0) / n,
+    within: offsets.filter(o => Math.abs(o) * step <= 20 + 1e-9).length / n
+  };
+}

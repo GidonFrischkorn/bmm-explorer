@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadFixtureSince, assertCloseRel, assertClose } from "./helpers.mjs";
-import { glRule, TCC_GL_NODES, tccSimilarity, tccBin, tccBinUnits, tccLogpByDistance, dtcc } from "../../js/models/tcc.js";
+import { glRule, TCC_GL_NODES, tccSimilarity, tccBin, tccBinUnits, tccLogpByDistance, dtcc, tccClassProbs, tccSample, tccStats, tccSampleStats } from "../../js/models/tcc.js";
+import { uniforms } from "../../js/lib/random.js";
 
 // Log probability masses, 1e-10 absolute up to |value| 1e3 and 1e-13 relative beyond (assertCloseRel). The port runs on
 // bmm's own 120-node Gauss-Legendre rule with bmm's window and sums, so this is arithmetic agreement, not a
@@ -77,5 +78,43 @@ if (fx) {
   test("tcc_bin with units = 'bins' reduces modulo n_options as bmm does", () => {
     const [cell] = cells(".tcc_bin_units");
     assert.deepEqual([].concat(cell.args.x).map(v => tccBinUnits(v, cell.args.n_options)), [].concat(cell.bin));
+  });
+}
+
+// The count sampler of the page against bmm's rtcc(). Per cell: the probabilities of the distance classes the page
+// computes against those bmm's rtcc() samples from (TOL), bmm's sample of 1e5 trials against them (one random side,
+// 4 SE of the exact binomial), the page's sample, drawn by tccSample() from the cell's seed, against the same probabilities
+// (4 SE) and against bmm's sample (two random samples, 4 sqrt(2) SE).
+const cx = loadFixtureSince("tcc_counts");
+if (cx) {
+  for (const cell of cx.cells) {
+    const { shape, kappa, n_options, d } = cell.args, half = n_options / 2;
+    test(`tcc sampler, ${shape} kappa ${kappa}, ${n_options} options, d ${d.toPrecision(3)}, matches bmm ${cx.bmm_version}'s rtcc()`, () => {
+      const logp = tccLogpByDistance(d, tccSimilarity(shape, kappa, n_options));
+      const probs = tccClassProbs(logp);
+      // bmm's probabilities are those of one option per distance class (dtcc), the page's class probabilities add the sides
+      const bmmClass = [].concat(cell.probs).map((p, k) => p * (k === 0 || k === half ? 1 : 2));
+      assertCloseRel(probs, bmmClass, TOL, "class probabilities");
+      const draws = tccSample(logp, n_options, uniforms(cell.n, cell.seed));
+      const got = new Array(half + 1).fill(0);
+      draws.forEach(o => got[Math.abs(o)]++);
+      const theirs = [].concat(cell.p);
+      probs.forEach((pr, k) => {
+        const se = Math.sqrt(pr * (1 - pr) / cell.n), mine = got[k] / cell.n;
+        assert.ok(Math.abs(theirs[k] - pr) <= 4 * se + 1e-12, `bmm's class ${k}: ${theirs[k]} vs ${pr}`);
+        assert.ok(Math.abs(mine - pr) <= 4 * se + 1e-12, `page's class ${k}: ${mine} vs ${pr}`);
+        assert.ok(Math.abs(mine - theirs[k]) <= 4 * Math.SQRT2 * se + 1e-12, `page's class ${k} against bmm's: ${mine} vs ${theirs[k]}`);
+      });
+      // the statistics the page prints
+      const e = tccStats(logp, n_options), s = tccSampleStats(draws, n_options);
+      const meanAbsSd = Math.sqrt(probs.reduce((t, p, k) => t + p * (k * 360 / n_options) ** 2, 0) - e.meanAbs ** 2);
+      assert.ok(Math.abs(s.meanAbs - e.meanAbs) <= 4 * meanAbsSd / Math.sqrt(cell.n), `mean |error| ${s.meanAbs} vs ${e.meanAbs}`);
+      assert.ok(Math.abs(s.within - e.within) <= 4 * Math.sqrt(e.within * (1 - e.within) / cell.n) + 1e-12, `within ${s.within} vs ${e.within}`);
+    });
+  }
+  test("tccSample puts a uniform near 0 on the first option and one near 1 on the last, and the class probabilities sum to 1", () => {
+    const f = tccSimilarity("laplace", 3, 12), lp = tccLogpByDistance(2, f);
+    assert.deepEqual(tccSample(lp, 12, [0, 0.9999999999]).map(o => o), [-5, 6]);
+    assert.ok(Math.abs(tccClassProbs(lp).reduce((a, b) => a + b, 0) - 1) < 1e-7);
   });
 }

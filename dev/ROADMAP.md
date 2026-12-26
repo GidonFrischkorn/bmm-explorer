@@ -57,6 +57,7 @@ Then the five sections:
 | SDT mAFC, ranking | `m` | accuracy by `m`; ranking: P(rank 1) and the last rank by `m` |
 | SDT yes/no, rating | none (number of thresholds only) | ROC; the paragraph |
 | mixture2p, SDM | none | the paragraph: the model is silent on set size; the mixture weights (mixture2p) and the activation and normaliser (SDM) in the fourth panel |
+| TCC | `n_options` and the similarity function (given, not estimated); set size only through `d` | the share of responses within ±20° across `n_options`, now and at the starting values; the paragraph on set size entering through `d` |
 | mixture3p | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
@@ -117,7 +118,7 @@ the new page, a redraw under 16 ms measured in the browser, no AI-pattern vocabu
 - A CRAN release that changes a density fails the weekly oracle on the CRAN run, and the fix lands
   before the next deployment.
 - Each new page answers the question every page answers: which task settings enter the likelihood
-  (for TCC the similarity function and the set size, for the psychometric functions the stimulus level).
+  (for TCC the similarity function and `n_options`, with set size only through `d`, for the psychometric functions the stimulus level).
 - The circular mixture rewrite in bmm's development branches adds versions to `mixture2p` and
   `mixture3p` (`slot` and `slot_averaging`, with a capacity `K` and, in `mixture3p`, a target
   weight); the default `simple` version keeps bmm 1.4's `thetat` and `thetant`. The versions and

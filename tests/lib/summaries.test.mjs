@@ -204,3 +204,13 @@ test("SDT yes/no and rating", () => {
   assert.equal(r["sdtrating-roc"], "ROC with 2 points; the strictest threshold gives hit rate 0.50 at false-alarm rate 0.20.");
   assert.equal(r["sdtrating-bars"], "Most likely rating: 1 on noise trials, 3 on signal trials; rating 3 gets 0.20 of noise and 0.50 of signal responses.");
 });
+
+test("tcc: the target's option, the share within the window, and the across panel's range", () => {
+  // d 1.65, laplace kappa 2.86 (tccLogpByDistance, held to bmm's dtcc() in tests/parity/tcc.test.mjs): 0.05 on the target's
+  // own option, 0.69 within 20 degrees on 360 options and 0.49 on 12.
+  const ns = [12, 36, 72, 180, 360], across = [0.49, 0.55, 0.58, 0.64, 0.69];
+  const s = S.tccSummaries({ q: { d: 1.65, kappa: 2.86, shape: "laplace", n: 360 }, target: 0.052, within: 0.689, deg: 20, ns, across });
+  assert.equal(s["tcc-density"], "Probability of each of the 360 response options at d 1.65 with a laplace similarity of kappa 2.86: the target's own option 0.05, 0.69 of responses within 20 degrees of the target.");
+  assert.equal(s["tcc-across"], "Share of responses within 20 degrees of the target across 12, 36, 72, 180 and 360 response options at d 1.65: 0.49 with 12 options and 0.69 with 360.");
+  assert.match(S.tccSummaries({ q: { d: 1.65, kappa: 2.86, shape: "laplace", n: 72 }, target: 0.1, within: 0.58, deg: 20, ns, across })["tcc-across"], /0\.58 at the 72 on the page\.$/);
+});
