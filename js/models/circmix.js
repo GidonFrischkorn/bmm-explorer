@@ -102,6 +102,22 @@ export function circmixLogI0Scaled(k) {
   return Math.log(besselScaled(0, k));
 }
 
+// log(I0(kappa) e^-kappa) for the integrand nodes, by cubic Hermite interpolation of the exact function on a table of
+// 20001 nodes from 0 to 100 (spacing 0.005, where the interpolation error is below 2e-12), exact above. The integrand
+// evaluates it at 81 nodes for every component of every response, which the series cannot afford at the redraw budget.
+const I0_H = 0.005, I0_N = 20001;
+let i0Table = null;
+function logI0Fast(k) {
+  if (k >= (I0_N - 1) * I0_H) return circmixLogI0Scaled(k);
+  if (i0Table === null) {
+    const f = new Float64Array(I0_N), d = new Float64Array(I0_N);
+    for (let i = 0; i < I0_N; i++) { const kk = i * I0_H; f[i] = circmixLogI0Scaled(kk); d[i] = (kk === 0 ? 0 : circmixA(kk)) - 1; }
+    i0Table = { f, d };
+  }
+  const pos = k / I0_H, i = Math.floor(pos), s = pos - i, s2 = s * s, s3 = s2 * s, { f, d } = i0Table;
+  return (2 * s3 - 3 * s2 + 1) * f[i] + (-2 * s3 + 3 * s2) * f[i + 1] + I0_H * ((s3 - 2 * s2 + s) * d[i] + (s3 - s2) * d[i + 1]);
+}
+
 // Fisher information of a von Mises about its location
 export const circmixJ = k => k * circmixA(k);
 const dlogkappaDlogJ = k => { const a = circmixA(k); return a / (k * (1 - a * a)); };
@@ -134,10 +150,12 @@ let cachedTable = null;
 export const kappaTable = () => (cachedTable ??= buildKappaTable());
 
 // kappa(J): cubic Hermite interpolation of log kappa against log J, the asymptotics outside the table.
-export function circmixKappa(J, tab = kappaTable()) {
-  const n = tab.logkappa.length, t = Math.log(J);
-  if (t <= tab.logJmin) return Math.sqrt(2 * J) * (1 + J / 8);
-  if (!(t < tab.logJmin + (n - 1) * tab.dlogJ)) return J + 0.5;
+export const circmixKappa = (J, tab = kappaTable()) => kappaOfLog(Math.log(J), J, tab);
+// the same from t = log J, with J = exp(t) computed only where the asymptotics need it
+function kappaOfLog(t, J, tab) {
+  const n = tab.logkappa.length;
+  if (t <= tab.logJmin) { J ??= Math.exp(t); return Math.sqrt(2 * J) * (1 + J / 8); }
+  if (!(t < tab.logJmin + (n - 1) * tab.dlogJ)) return (J ?? Math.exp(t)) + 0.5;
   const pos = (t - tab.logJmin) / tab.dlogJ, i = Math.floor(pos), s = pos - i, s2 = s * s, s3 = s2 * s;
   return Math.exp(
     (2 * s3 - 3 * s2 + 1) * tab.logkappa[i] + (-2 * s3 + 3 * s2) * tab.logkappa[i + 1] +
@@ -165,15 +183,12 @@ function gammaLogNorm(shape) {
   return 0.5 * (Math.log(shape) - LOG2PI) - u * (1 / 12 - u2 * (1 / 360 - u2 * (1 / 1260 - u2 * (1 / 1680 - u2 / 1188))));
 }
 
-// log density of t = log J for J ~ gamma(shape, scale = tau), written in delta = t - log E[J]
-function vpLogGamma(t, shape, tau) {
-  const delta = t - Math.log(shape) - Math.log(tau);
-  return gammaLogNorm(shape) - shape * (Math.expm1(delta) - delta);
-}
-
-function vpLogIntegrand(t, cosd, shape, tau, tab) {
-  const kappa = circmixKappa(Math.exp(t), tab);
-  return vpLogGamma(t, shape, tau) + kappa * (cosd - 1) - circmixLogI0Scaled(kappa) - LOG2PI;
+// g holds what depends on the gamma only: shape, tau, log(shape tau) and the normaliser of its log density
+const gammaTerms = (shape, tau) => ({ shape, tau, logMean: Math.log(shape) + Math.log(tau), norm: gammaLogNorm(shape) });
+function vpLogIntegrand(t, cosd, g, tab) {
+  const kappa = kappaOfLog(t, undefined, tab);
+  const delta = t - g.logMean;
+  return g.norm - g.shape * (Math.expm1(delta) - delta) + kappa * (cosd - 1) - logI0Fast(kappa) - LOG2PI;
 }
 
 // first and second derivative of the log integrand in t
@@ -193,7 +208,11 @@ function vpSlopes(t, cosd, shape, tau, tab) {
 }
 
 // Composite Simpson weights on the log scale: 1, 4, 2, 4, ..., 4, 1
-const simpsonLog = nodes => Array.from({ length: nodes }, (_, j) => Math.log(j === 0 || j === nodes - 1 ? 1 : j % 2 ? 4 : 2));
+const simpsonCache = new Map();
+const simpsonLog = nodes => {
+  if (!simpsonCache.has(nodes)) simpsonCache.set(nodes, Array.from({ length: nodes }, (_, j) => Math.log(j === 0 || j === nodes - 1 ? 1 : j % 2 ? 4 : 2)));
+  return simpsonCache.get(nodes);
+};
 
 // Mode scheme (gamma shape from 2): a grid of -12 to +6 curvature scales around the mode of the integrand.
 function vpComponentMode(cosd, shape, tau, nodes, tab) {
@@ -205,8 +224,8 @@ function vpComponentMode(cosd, shape, tau, nodes, tab) {
   }
   const { d2 } = vpSlopes(t, cosd, shape, tau, tab);
   const scale = Math.max(1 / Math.sqrt(d2 < 0 ? -d2 : Infinity), Math.sqrt(trigamma(shape)));
-  const w = simpsonLog(nodes), terms = new Array(nodes);
-  for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(t + scale * (-12 + 18 * j / (nodes - 1)), cosd, shape, tau, tab) + w[j];
+  const w = simpsonLog(nodes), terms = new Array(nodes), g = gammaTerms(shape, tau);
+  for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(t + scale * (-12 + 18 * j / (nodes - 1)), cosd, g, tab) + w[j];
   return logSumExp(terms) + Math.log(6 * scale / (nodes - 1));
 }
 
@@ -218,8 +237,8 @@ function vpComponentTail(cosd, shape, tau, nodes, tab) {
     (cosd * cosd - 0.5) * shape * tau * pgamma(z, shape + 1);
   const lo = Math.log(J0);
   const hi = Math.max(Math.min(Math.log(tau) + Math.log(Math.max(shape * (1 - 1 / (9 * shape) + 8.5 / (3 * Math.sqrt(shape))) ** 3, 40)), 709), lo + 1);
-  const step = (hi - lo) / (nodes - 1), w = simpsonLog(nodes), terms = new Array(nodes);
-  for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(lo + step * j, cosd, shape, tau, tab) + w[j];
+  const step = (hi - lo) / (nodes - 1), w = simpsonLog(nodes), terms = new Array(nodes), g = gammaTerms(shape, tau);
+  for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(lo + step * j, cosd, g, tab) + w[j];
   return logSumExp([logSumExp(terms) + Math.log(step / 3), Math.log(tail) - LOG2PI]);
 }
 
@@ -290,3 +309,29 @@ export function immLogWeights({ dist, c, a, b, s }) {
   const total = logSumExp([...logw, Math.log(b)]);
   return { logw: logw.map(w => w - total), logwGuess: Math.log(b) - total };
 }
+
+// ---- redraw budget -------------------------------------------------------------------------------------------------
+// A response under variable precision costs about 2 us per component and node set, which a page's 361 points and
+// 4097 simulation points would spend several times over. The pages therefore evaluate every stride-th point and fill
+// the rest by cubic Lagrange interpolation of the log density, which is smooth where the density is not (a von Mises
+// log density is a cosine). Held to the exact density by tests/lib/interpolated-logd.test.mjs.
+const lagrange4 = (t, a, b, c, d) =>
+  -t * (t - 1) * (t - 2) / 6 * a + (t + 1) * (t - 1) * (t - 2) / 2 * b - (t + 1) * t * (t - 2) / 2 * c + (t + 1) * t * (t - 1) / 6 * d;
+export function interpolatedLogd(logd, stride) {
+  return xs => {
+    const n = xs.length - 1;
+    if (stride <= 1 || n % stride !== 0) return logd(xs);
+    const m = n / stride, coarse = logd(xs.filter((_, i) => i % stride === 0)), out = new Array(xs.length);
+    for (let k = 0; k < m; k++) {
+      const c0 = coarse[(k - 1 + m) % m], c1 = coarse[k], c2 = coarse[k + 1], c3 = coarse[(k + 2) % m];
+      const smooth = [c0, c1, c2, c3].every(Number.isFinite);
+      for (let j = 0; j < stride; j++) out[k * stride + j] = j === 0 ? c1 : smooth ? lagrange4(j / stride, c0, c1, c2, c3) : c1 + (c2 - c1) * j / stride;
+    }
+    out[n] = coarse[m];
+    return out;
+  };
+}
+// The pages' two grids: the 361 points of the density plot (every second point is evaluated) and the 4097 of the
+// simulation (every sixteenth), both periodic on [-pi, pi]; other point sets, such as the window of the share within +-20 degrees, are exact.
+export const PLOT_STRIDE = { 361: 2, 4097: 16 };
+export const fastLogd = logd => xs => (PLOT_STRIDE[xs.length] ? interpolatedLogd(logd, PLOT_STRIDE[xs.length])(xs) : logd(xs));

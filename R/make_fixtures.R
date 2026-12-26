@@ -874,6 +874,25 @@ if (has_since(".circmix_vp_ld", "1.5.0")) {
     add("stress", "dimm", c(equi(4), istart, list(kappa = kappa, tau = tau)))
 
   write_fx("circmix", cells, extra = list(x = xc, bmm_source = paste0("origin/develop@", sub("^develop-", "", src))))
+
+  # Simulated data on the same pages (E9) with variable precision and the capacity versions: the expected statistics by
+  # integrate() over develop's d*() and the statistics of 1e5 draws from its r*(), as simulate.json does, cells numbered
+  # from seed 537 (simulate.json uses 438 to 462).
+  sim_specs <- list(
+    list("mixture2p", list(mu = 0, kappa = 8, p_mem = .7, tau = 1)),
+    list("mixture2p", list(mu = 0, kappa = 148, p_mem = .9, tau = 20)),
+    list("mixture2p", list(mu = 0, kappa = .5, p_mem = .6, tau = .05)),
+    list("mixture2p", list(mu = 0, kappa = 8, K = 2.7, set_size = 4, tau = 0, version = "slot")),
+    list("mixture2p", list(mu = 0, kappa = 8, K = 2.7, set_size = 2, tau = 1, version = "slot_averaging")),
+    list("mixture2p", list(mu = 0, kappa = 20, K = 6, set_size = 8, tau = 0, version = "slot_averaging")),
+    list("mixture3p", list(mu = c(0, 2, -1.5), kappa = 8, p_mem = .5, p_nt = .3, tau = 1)),
+    list("mixture3p", list(mu = c(0, 1, 2, -2), kappa = 8, K = 3, ptarget = .75, tau = .3, version = "slot")),
+    list("mixture3p", list(mu = c(0, .5, -.5, 3, -3), kappa = 20, K = 4, ptarget = .6, tau = 1, version = "slot_averaging")),
+    list("imm", c(equi(4), istart, list(kappa = 8, tau = 1))),
+    list("imm", c(equi(8), list(c = 5, a = 2, b = 1, s = 2, kappa = 30, tau = 5)))
+  )
+  sim_cells <- Map(function(sp, i) sim_cell(sp[[1]], sp[[2]], 537 + i), sim_specs, seq_along(sim_specs))
+  write_fx("simulate_circmix", unname(sim_cells), extra = list(bmm_source = paste0("origin/develop@", sub("^develop-", "", src))))
 } else cat("circmix skipped: this bmm lacks the capacity versions and variable precision\n")
 
 cat("bmm", version, "->", out, "\n")

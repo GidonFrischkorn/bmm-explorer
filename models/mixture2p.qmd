@@ -18,9 +18,20 @@ toc: false
       </div>
       <section aria-label="Task settings">
         <div class="ex-panel-title">Task settings</div>
-        <p class="ex-note">No task setting enters the likelihood. The model describes the response error, the distance
+        <p class="ex-note" id="mix2-task-simple">No task setting enters the likelihood. The model describes the response error, the distance
         on the wheel between the colour the participant chose and the target's colour, and nothing else
         about the trial: not the set size, not the other items.</p>
+        <div class="ex-controls">
+          <div class="ex-grp" id="mix2-grp-set-size" hidden>
+            <div class="ex-label"><label for="mix2-set-size">set_size, items on the display</label><button type="button" class="ex-info" aria-controls="mix2-set-size-info">i</button></div>
+            <div class="ex-info-pop" id="mix2-set-size-info" hidden>Items on the display. In the capacity versions the capacity <code>K</code> is shared among them, so the probability of a memory response falls as items are added: <code>min(1, K / set_size)</code>. At the start, <code>K</code> = 2.72 gives 0.68 at set size 4 and 0.34 at set size 8. In bmm: the <code>set_size</code> argument of <code>dmixture2p()</code>, and a column of your data.</div>
+            <input type="range" id="mix2-set-size">
+            <input type="number" id="mix2-set-size-num" aria-label="set_size">
+          </div>
+        </div>
+        <p class="ex-note" id="mix2-task-cap" hidden>In the capacity versions set size enters the likelihood through <code>K</code>: with
+        the parameters fixed, each added item leaves less of the capacity for each item. The other
+        items' colours and locations do not enter.</p>
       </section>
     </div>
   </section>
@@ -28,15 +39,41 @@ toc: false
   <div class="ex-p-controls">
   <section class="ex-panel" aria-label="Parameters">
     <div class="ex-panel-title">Parameters</div>
+    <div class="ex-modelrow">
+      <span class="ex-label"><label class="ex-select">version
+        <select id="mix2-version">
+          <option value="simple">simple</option>
+          <option value="slot">slot</option>
+          <option value="slot_averaging">slot_averaging</option>
+        </select>
+      </label><button type="button" class="ex-info" aria-controls="mix2-version-info" aria-label="About version">i</button></span>
+      <span class="ex-label"><label class="ex-select"><input type="checkbox" id="mix2-vp"> variable precision</label><button type="button" class="ex-info" aria-controls="mix2-vp-info" aria-label="About variable precision">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="mix2-version-info" hidden>How the weight of memory is set (bmm 1.5.0). <code>simple</code> is bmm's default: <code>p_mem</code> is a free parameter. <code>slot</code> and <code>slot_averaging</code> are the capacity models of Zhang and Luck (2008): <code>K</code> items can be held, so <code>p_mem</code> follows from <code>K</code> and the set size. In <code>slot</code> an item is held at full precision or not at all, <code>p_mem</code> = min(1, <code>K</code> / <code>set_size</code>). In <code>slot_averaging</code> the <code>K</code> slots are shared out: an item gets floor(<code>K</code> / <code>set_size</code>) slots or one more, and averaging the slots adds their Fisher information, so an item with several slots is recalled more precisely. At the start (<code>kappa</code> = 7.39, <code>K</code> = 2.72, set size 4) the share of responses within ±20° of the target is 0.38 under <code>simple</code>, 0.47 under both capacity versions. At set size 1 it is 0.65 under <code>slot</code> and 0.86 under <code>slot_averaging</code>, where the single item holds all slots.</div>
+    <div class="ex-info-pop" id="mix2-vp-info" hidden>Off, every recalled response has the same precision <code>kappa</code> (constant precision, bmm's default). On (<code>variable_precision = TRUE</code>, bmm 1.5.0), the precision changes from trial to trial: the Fisher information J of the memory is drawn from a gamma distribution with mean J(<code>kappa</code>) and scale <code>tau</code>, and <code>kappa</code> describes the average trial. At the start, switching it on at <code>tau</code> = 1 moves the share within ±20° of the target from 0.38 to 0.37. bmm integrates the gamma numerically, so fits take much longer, and <code>tau</code> needs much data to be estimated.</div>
     <div class="ex-controls">
+      <div class="ex-grp" id="mix2-grp-p_mem">
       <div class="ex-label"><label for="mix2-p_mem">p_mem, probability of recalling the target</label><button type="button" class="ex-info" aria-controls="mix2-p_mem-info">i</button></div>
       <div class="ex-info-pop" id="mix2-p_mem-info" hidden>Probability that the target is recalled. On those trials the error scatters around 0 with precision <code>kappa</code>; on the other 1 − <code>p_mem</code> the participant guesses and every error is equally likely. At the start, <code>p_mem</code> = 0.5 puts half of the responses in the peak and half in the flat floor. bmm's formulas call it <code>thetat</code> and estimate it on the logit scale.</div>
       <input type="range" id="mix2-p_mem">
       <input type="number" id="mix2-p_mem-num" aria-label="p_mem">
+      </div>
+      <div class="ex-grp" id="mix2-grp-K" hidden>
+      <div class="ex-label"><label for="mix2-K">K, capacity</label><button type="button" class="ex-info" aria-controls="mix2-K-info">i</button></div>
+      <div class="ex-info-pop" id="mix2-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). It sets the weight of memory together with the set size, so <code>p_mem</code> is not a parameter here. Above the largest set size in the data every item is remembered whatever <code>K</code> is, and bmm can estimate <code>K</code> only below it. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
+      <input type="range" id="mix2-K">
+      <input type="number" id="mix2-K-num" aria-label="K">
+      </div>
       <div class="ex-label"><label for="mix2-kappa">kappa, precision of the memory</label><button type="button" class="ex-info" aria-controls="mix2-kappa-info">i</button></div>
-      <div class="ex-info-pop" id="mix2-kappa-info" hidden>Precision of the recalled colour: the concentration of the von Mises peak around the target. Higher <code>kappa</code> gives a narrower peak and smaller errors on recalled trials; it moves no weight between memory and guessing. At the start, raising <code>kappa</code> from 7.39 to 20.1 moves the share of responses within ±20° of the target from 0.38 to 0.49, while <code>p_mem</code> stays at 0.5.</div>
+      <div class="ex-info-pop" id="mix2-kappa-info" hidden>Precision of the recalled colour: the concentration of the von Mises peak around the target. Higher <code>kappa</code> gives a narrower peak and smaller errors on recalled trials; it moves no weight between memory and guessing. At the start, raising <code>kappa</code> from 7.39 to 20.1 moves the share of responses within ±20° of the target from 0.38 to 0.49, while <code>p_mem</code> stays at 0.5. With variable precision it is the precision of the average trial; under <code>slot_averaging</code>, of one slot.</div>
       <input type="range" id="mix2-kappa">
       <input type="number" id="mix2-kappa-num" aria-label="kappa">
+      <div class="ex-grp" id="mix2-grp-tau" hidden>
+      <div class="ex-label"><label for="mix2-tau">tau, variability of precision</label><button type="button" class="ex-info" aria-controls="mix2-tau-info">i</button></div>
+      <div class="ex-info-pop" id="mix2-tau-info" hidden>Scale of the trial-to-trial variability in memory precision (variable precision only). Near 0 the precision is constant at <code>kappa</code>; larger values spread it across trials, with a few very precise and many imprecise ones, which fattens the tails of the peak. The mean precision stays at J(<code>kappa</code>). At the start, raising <code>tau</code> from 0.05 to 20 lowers the density at the target from 0.61 to 0.49 per radian and the share within ±20° from 0.38 to 0.28. Under <code>slot_averaging</code> the gamma describes one slot. bmm estimates <code>tau</code> on the log scale.</div>
+      <input type="range" id="mix2-tau">
+      <input type="number" id="mix2-tau-num" aria-label="tau">
+      </div>
       <div class="ex-hint" id="mix2-par-hint"></div>
     </div>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="mix2-reset">Reset</button>
@@ -61,11 +98,21 @@ toc: false
   </section>
 
   <section class="ex-panel ex-p-across" aria-label="Mixture weights">
-    <div class="ex-panel-title">Mixture weights</div>
-    <svg id="mix2-weights" role="img" aria-label="Weight of memory responses and of guessing, now and at the starting values"></svg>
-    <div class="ex-legend">
-      Weights of <span class="blue">memory (M)</span> and <span class="grey">guessing (G)</span>, now and at
-      the starting values ("start").
+    <div id="mix2-across-simple">
+      <div class="ex-panel-title">Mixture weights</div>
+      <svg id="mix2-weights" role="img" aria-label="Weight of memory responses and of guessing, now and at the starting values"></svg>
+      <div class="ex-legend">
+        Weights of <span class="blue">memory (M)</span> and <span class="grey">guessing (G)</span>, now and at
+        the starting values ("start").
+      </div>
+    </div>
+    <div id="mix2-across-cap" hidden>
+      <div class="ex-panel-title">Across set size</div>
+      <svg id="mix2-across-plot" role="img" aria-label="Weight of memory and share of responses within 20 degrees of the target against set size, now and at the starting values"></svg>
+      <div class="ex-legend">
+        <span class="blue">● Weight of memory</span> and <span class="green">◆ share within ±20° of the target</span>
+        against set size, parameters fixed. Dashed: start.
+      </div>
     </div>
     <div class="ex-readout" id="mix2-readout"></div>
   </section>
@@ -91,8 +138,27 @@ $\kappa$. In bmm's model formulas `p_mem` is called `thetat` and is estimated on
 `p_mem` sets how much of the distribution sits in the peak and how much in the flat floor, and
 `kappa` sets how narrow the peak is. The two do not trade off: changing `kappa` moves no weight, and
 changing `p_mem` leaves the width of the peak alone. bmm fixes the location of the memory
-component, `mu1` in its formulas, at 0 by default; a systematic bias in the responses can be
-estimated by adding `mu1 ~ 1` to the formula.
+component, `mu` in its formulas, at 0 by default; a systematic bias in the responses can be
+estimated by adding `mu ~ 1` to the formula.
+
+Since bmm 1.5.0 the model has two more choices, both on this page. The `version` says where the
+weight of memory comes from. In `simple`, the version above, `p_mem` is a free parameter. In the
+two capacity versions of [Zhang & Luck (2008)](https://doi.org/10.1038/nature06860), `slot` and
+`slot_averaging`, `p_mem` follows from a capacity `K` and the set size. In `slot` an item is either
+held at full precision or not at all, so $p_\text{mem} = \min(1, K / n)$ for $n$ items. In
+`slot_averaging` the `K` slots are shared out over the items: an item gets $\lfloor K / n \rfloor$
+slots, or one more with probability $K / n - \lfloor K / n \rfloor$, an item without a slot is
+guessed, and an item that holds $j$ slots is recalled with Fisher information $j\,J(\kappa)$, because
+averaging independent samples adds their information. Here $J(\kappa) = \kappa\,I_1(\kappa) / I_0(\kappa)$ is
+the Fisher information of a von Mises about its location, and `kappa` is the precision of one slot.
+
+The second choice is variable precision ([van den Berg et al., 2012](https://doi.org/10.1073/pnas.1117465109)).
+With `variable_precision = TRUE` the precision of a recalled response is no longer the same on every
+trial: the Fisher information $J$ of the memory is drawn from a gamma distribution with mean
+$J(\kappa)$ and scale `tau`, and the density of the error is the von Mises mixture averaged over that
+distribution. `kappa` is then the precision of the average trial, and as `tau` goes to 0 the model
+returns to constant precision. Under `slot_averaging` the gamma describes one slot, and an item that
+holds $j$ slots sums $j$ such draws.
 
 ## The task
 
@@ -112,14 +178,33 @@ shaded in the density panel.
 
 `p_mem` runs over its whole range, 0 to 1. bmm estimates `kappa` on the log scale with a normal(2, 1)
 prior; its slider spans the prior mean ± 3 SD and moves evenly in log units, while the number field
-shows natural units, from $e^{-1} = 0.37$ to $e^{5} = 148$. The starting values, which the dashed
+shows natural units, from $e^{-1} = 0.37$ to $e^{5} = 148$. The same holds for `K`, with a normal(1, 0.5)
+prior (from $e^{-0.5} = 0.61$ to $e^{2.5} = 12.2$), and for `tau`, with a normal(0, 1) prior (from
+$e^{-3} = 0.05$ to $e^{3} = 20.1$). `K` and `set_size` replace `p_mem` in the capacity versions, and the
+`tau` slider appears when variable precision is on; with it off, the model has constant precision and the
+density is the one without `tau`. The set size runs from 1 to 8. The starting values, which the dashed
 curve and the "start" bar keep, are `p_mem` = 0.5 (logit 0, the middle of bmm's logistic(0, 1) prior on
-the logit scale) and `kappa` = $e^{2} = 7.39$. Typed `kappa` values outside the slider range are used
+the logit scale), `kappa` = $e^{2} = 7.39$, `K` = $e^{1} = 2.72$ at set size 4 and `tau` = $e^{0} = 1$.
+The dashed curve is always the start of the version and the precision setting you have chosen. Typed `kappa` values outside the slider range are used
 as long as they are 0 or more. Reset returns both parameters to their starting values.
 
 ## Across task settings
 
+::: {#mix2-across-simple-text}
 {{< include _silent-on-set-size.qmd >}}
+:::
+
+::: {#mix2-across-cap-text}
+In the capacity versions the likelihood does have a set-size variable. With `kappa` and `K` fixed, a
+larger set size leaves each item less of the capacity: under `slot` the weight of memory
+$\min(1, K / n)$ falls once $n$ exceeds `K`, and under `slot_averaging` it falls too, while an item that
+does get slots also holds fewer of them, so the peak widens. The Across set size panel draws the weight
+of memory and the share of responses within ±20° of the target for set sizes 1 to 8. Switch the version back to
+`simple` and the model is silent on set size again: there, parameters differ between set sizes only if
+a formula lets them. bmm states one limit of the capacity versions: with a single set size in the data,
+`K` is estimated only below that set size, because at or above it every item is remembered whatever `K`
+is. Vary the set size in the design.
+:::
 
 ## In bmm
 
@@ -132,8 +217,11 @@ as long as they are 0 or more. Reset returns both parameters to their starting v
 ```
 
 The code updates with the controls. `dmixture2p()` returns the density of the response error in
-radians. `mixture2p()` defines the model for a data set in which each row is a trial and
-`resp_error` holds the response error in radians. The comment in the code gives `thetat`, which is `p_mem` on the logit scale.
+radians; since bmm 1.5.0 it takes `tau`, `K`, `set_size` and `version`, and `log` has to be named.
+`mixture2p()` defines the model for a data set in which each row is a trial and
+`resp_error` holds the response error in radians; `version` and `variable_precision` choose the
+versions above, and the capacity versions also need `set_size`, a column of the data. The comment in the code gives `thetat`, which is `p_mem` on the logit scale (the capacity versions
+estimate `K` on the log scale instead).
 `bmf()` writes the formula and `bmm()` estimates the parameters; `my_data` stands for your own data,
 and fitting runs Stan through brms. See the
 [mixture models article](https://venpopov.com/bmm/articles/bmm_mixture_models.html) and the

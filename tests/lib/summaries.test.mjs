@@ -204,3 +204,15 @@ test("SDT yes/no and rating", () => {
   assert.equal(r["sdtrating-roc"], "ROC with 2 points; the strictest threshold gives hit rate 0.50 at false-alarm rate 0.20.");
   assert.equal(r["sdtrating-bars"], "Most likely rating: 1 on noise trials, 3 on signal trials; rating 3 gets 0.20 of noise and 0.50 of signal responses.");
 });
+
+test("capacity versions: mixture2p names the set-size plot, mixture3p allows one item", () => {
+  const s = S.mixture2pSummaries({ p_mem: 0.68, within: 0.48, deg: 20, version: "slot", across: [0.68, 0.48] });
+  assert.equal(s["mix2-across-plot"], "Weight of memory and share of responses within 20 degrees of the target against set sizes 1 to 8, now and at the " +
+    "starting values. At the current set size, memory weight 0.68 and 0.48 within 20 degrees.");
+  assert.equal(s["mix2-weights"], undefined);
+  assert.equal(S.mixture2pSummaries({ p_mem: 0.5, within: 0.4, deg: 20 })["mix2-across-plot"], undefined);
+  const one = S.mixture3pSummaries({ mu: [0], p_mem: 1, p_nt: 0, maxN: 8, minN: 1, version: "slot" });
+  assert.equal(one["mix3-wheel"], "Colour wheel with the target's colour at 0 degrees; no other colours.");
+  assert.equal(one["mix3-weights"], "Weights now: memory 1.00, guessing 0.00.");
+  assert.match(one["mix3-across"], /^Weights across set sizes 1 to 8 under the slot version: the weight of memory falls as items are added/);
+});

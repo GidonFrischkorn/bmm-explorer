@@ -106,28 +106,37 @@ export function immSummaries({ lay, mode, w, within, deg, across }) {
   };
 }
 
-export function mixture2pSummaries({ p_mem, within, deg }) {
-  return {
+// version: "simple" or a capacity version; across: for those, [memory weight, share within the window] at the current set size.
+export function mixture2pSummaries({ p_mem, within, deg, version = "simple", across }) {
+  const out = {
     "mix2-wheel": "Colour wheel with the target's colour at the top; the response error is the distance from it.",
     "mix2-density": `Response-error density: memory weight ${share(p_mem)}, guessing ${share(1 - p_mem)}, ${share(within)} of responses ` +
-      `within ${deg} degrees of the target.`,
-    "mix2-weights": `Weights now: memory ${share(p_mem)}, guessing ${share(1 - p_mem)}.`
+      `within ${deg} degrees of the target.`
   };
+  if (version === "simple" || !across) out["mix2-weights"] = `Weights now: memory ${share(p_mem)}, guessing ${share(1 - p_mem)}.`;
+  else out["mix2-across-plot"] = `Weight of memory and share of responses within ${deg} degrees of the target against set sizes 1 to 8, now and at the ` +
+    `starting values. At the current set size, memory weight ${share(across[0])} and ${share(across[1])} within ${deg} degrees.`;
+  return out;
 }
 
-// mu: the target's colour (0) and the non-targets', in radians; maxN: the across panel's last set size.
-export function mixture3pSummaries({ mu, p_mem, p_nt, maxN }) {
+// mu: the target's colour (0) and the non-targets', in radians; p_mem and p_nt: the weights at this set size; maxN: the
+// across panel's last set size, minN its first (2, or 1 for the capacity versions, whose weights then change with it).
+export function mixture3pSummaries({ mu, p_mem, p_nt, maxN, minN = 2, version = "simple" }) {
   const n = mu.length, g = 1 - p_mem - p_nt, one = k => share(p_nt / (k - 1));
   return {
-    "mix3-wheel": `Colour wheel: target at 0 degrees, ${n === 2 ? "the non-target" : `${n - 1} non-targets`} at ` +
+    "mix3-wheel": n === 1 ? "Colour wheel with the target's colour at 0 degrees; no other colours." :
+      `Colour wheel: target at 0 degrees, ${n === 2 ? "the non-target" : `${n - 1} non-targets`} at ` +
       `${list(mu.slice(1).map(m => fmt(m * DEG, 0)))} degrees.`,
-    "mix3-density": `Response-error density with ${n} items: memory weight ${share(p_mem)}, ${n === 2 ? "non-target" : "non-targets"} ` +
-      `${share(p_nt)}, guessing ${share(g)}.`,
-    "mix3-weights": `Weights now: memory ${share(p_mem)}, ${n === 2 ? `non-target ${share(p_nt)}` : `non-targets ${share(p_nt)} (${one(n)} each)`}, ` +
+    "mix3-density": `Response-error density with ${n} items: memory weight ${share(p_mem)}, ${n === 1 ? "" : `${n === 2 ? "non-target" : "non-targets"} ${share(p_nt)}, `}` +
       `guessing ${share(g)}.`,
-    "mix3-across": `Weights across set sizes 2 to ${maxN}: memory ${share(p_mem)}, all non-targets ${share(p_nt)} and guessing ${share(g)} ` +
-      `at every set size; one non-target gets ${one(n)} at set size ${n} and ` +
-      (n === maxN ? `${one(2)} at set size 2.` : `${one(maxN)} at set size ${maxN}.`)
+    "mix3-weights": `Weights now: memory ${share(p_mem)}, ${n === 1 ? "" : n === 2 ? `non-target ${share(p_nt)}, ` : `non-targets ${share(p_nt)} (${one(n)} each), `}` +
+      `guessing ${share(g)}.`,
+    "mix3-across": version === "simple"
+      ? `Weights across set sizes ${minN} to ${maxN}: memory ${share(p_mem)}, all non-targets ${share(p_nt)} and guessing ${share(g)} ` +
+        `at every set size; one non-target gets ${one(n)} at set size ${n} and ` +
+        (n === maxN ? `${one(2)} at set size 2.` : `${one(maxN)} at set size ${maxN}.`)
+      : `Weights across set sizes ${minN} to ${maxN} under the ${version} version: the weight of memory falls as items are added and is shared ` +
+        `between the target and the non-targets. At set size ${n}: memory ${share(p_mem)}, non-targets ${share(p_nt)}, guessing ${share(g)}.`
   };
 }
 

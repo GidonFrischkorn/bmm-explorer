@@ -4,7 +4,7 @@
 // in a density can be placed: the kappa table node for node, kappa(J), J(kappa), and each grid scheme per component.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { loadFixtureSince, assertClose, closeError } from "./helpers.mjs";
+import { loadFixture, loadFixtureSince, assertClose, closeError } from "./helpers.mjs";
 import { dmixture2p, dmixture3p, dimm } from "../../js/models/circular.js";
 import { kappaTable, circmixKappa, circmixJ, circmixA, circmixLogI0Scaled, vpComponent } from "../../js/models/circmix.js";
 
@@ -52,12 +52,17 @@ else {
     });
   }
 
-  // the defaults of the three densities are the constant-precision densities of bmm 1.4: tau = 0 and version
-  // "simple" draw what the pages drew before the versions
-  test("tau 0 and version simple reproduce the constant-precision densities", () => {
-    const x = fx.x;
-    assertClose(dmixture2p(x, { mu: 0.3, kappa: 5, p_mem: 0.6, tau: 0, version: "simple" }), dmixture2p(x, { mu: 0.3, kappa: 5, p_mem: 0.6 }), 0, "2p");
-    assertClose(dmixture3p(x, { kappa: 5, tau: 0, version: "simple" }), dmixture3p(x, { kappa: 5 }), 0, "3p");
-    assertClose(dimm(x, { kappa: 5, tau: 0 }), dimm(x, { kappa: 5 }), 0, "imm");
+  // The pages draw the default state through the new arguments (tau 0, version "simple"): the constant-precision
+  // code of bmm 1.4 runs unchanged there, and every cell of circular.json, which CRAN's bmm wrote, gives bit-identical
+  // values with the new arguments spelled out.
+  test("tau 0 and version simple reproduce the constant-precision densities of circular.json exactly", () => {
+    const old = loadFixture("circular");
+    let n = 0;
+    for (const cell of old.cells.filter(c => impl[c.fn])) {
+      assert.deepEqual(impl[cell.fn](cell.x, { ...cell.args, tau: 0, version: "simple" }), impl[cell.fn](cell.x, cell.args), cell.fn);
+      assertClose(impl[cell.fn](cell.x, { ...cell.args, tau: 0, version: "simple" }), cell.logd, 1e-10, cell.fn);
+      n++;
+    }
+    assert.ok(n >= 15, `${n} cells`);
   });
 }

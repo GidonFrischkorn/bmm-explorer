@@ -45,6 +45,10 @@ toc: false
   <div class="ex-p-controls">
   <section class="ex-panel" aria-label="Parameters">
     <div class="ex-panel-title">Parameters</div>
+    <div class="ex-modelrow">
+      <span class="ex-label"><label class="ex-select"><input type="checkbox" id="imm-vp"> variable precision</label><button type="button" class="ex-info" aria-controls="imm-vp-info" aria-label="About variable precision">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="imm-vp-info" hidden>Off, every response to an item's colour has the same precision <code>kappa</code> (constant precision, bmm's default). On (<code>variable_precision = TRUE</code>, bmm 1.5.0), the precision changes from trial to trial: the Fisher information J of the memory is drawn from a gamma distribution with mean J(<code>kappa</code>) and scale <code>tau</code>, and <code>kappa</code> describes the average trial. It moves no weight. bmm integrates the gamma numerically, so fits take much longer, and <code>tau</code> needs much data to be estimated.</div>
     <div class="ex-controls">
       <div class="ex-label"><label for="imm-c">c, cue-dependent activation</label><button type="button" class="ex-info" aria-controls="imm-c-info">i</button></div>
       <div class="ex-info-pop" id="imm-c-info" hidden>Activation the cue gives to the item at the cued location: the target (1, in the frame) gets all of <code>c</code>. An item at distance d from the cue gets <code>c</code>·e<sup>−s·d</sup>, so the target's near neighbours get part of it. Larger <code>c</code>: more responses at the target's colour; at the start, raising <code>c</code> from 1 to 2.72 lifts the target's weight from 0.31 to 0.41.</div>
@@ -59,11 +63,17 @@ toc: false
       <input type="range" id="imm-s">
       <input type="number" id="imm-s-num" aria-label="s">
       <div class="ex-label"><label for="imm-kappa">kappa, precision</label><button type="button" class="ex-info" aria-controls="imm-kappa-info">i</button></div>
-      <div class="ex-info-pop" id="imm-kappa-info" hidden>Precision of recall, shared by all items: the concentration of the von Mises peak at each item's colour. Higher <code>kappa</code> narrows every peak. It moves no weight between the items and guessing; it only sets how far responses scatter around the colour they go to. At the start (<code>kappa</code> = 7.39), 0.65 of the responses that go to an item's colour fall within ±20° of it.</div>
+      <div class="ex-info-pop" id="imm-kappa-info" hidden>Precision of recall, shared by all items: the concentration of the von Mises peak at each item's colour. Higher <code>kappa</code> narrows every peak. It moves no weight between the items and guessing; it only sets how far responses scatter around the colour they go to. At the start (<code>kappa</code> = 7.39), 0.65 of the responses that go to an item's colour fall within ±20° of it. With variable precision it is the precision of the average trial.</div>
       <input type="range" id="imm-kappa">
       <input type="number" id="imm-kappa-num" aria-label="kappa">
+      <div class="ex-grp" id="imm-grp-tau" hidden>
+      <div class="ex-label"><label for="imm-tau">tau, variability of precision</label><button type="button" class="ex-info" aria-controls="imm-tau-info">i</button></div>
+      <div class="ex-info-pop" id="imm-tau-info" hidden>Scale of the trial-to-trial variability in memory precision (variable precision only). Near 0 the precision is constant at <code>kappa</code>; larger values spread it across trials, with a few very precise and many imprecise ones, which fattens the tails of every peak. The mean precision stays at J(<code>kappa</code>) and the weights do not change. bmm estimates <code>tau</code> on the log scale.</div>
+      <input type="range" id="imm-tau">
+      <input type="number" id="imm-tau-num" aria-label="tau">
+      </div>
       <div class="ex-label"><label for="imm-b">b, background activation</label><button type="button" class="ex-info" aria-controls="imm-b-info">i</button></div>
-      <div class="ex-info-pop" id="imm-b-info" hidden>Background activation, which goes to every colour on the wheel rather than to an item. Its share of the total, <code>b</code> divided by all activations, is the probability of a guess: the flat floor of the density. At the start <code>b</code> = 1 against a total of 6.46 gives a guess weight of 0.15. bmm fixes <code>b</code> at 1 when fitting; here it moves so that its effect can be seen.</div>
+      <div class="ex-info-pop" id="imm-b-info" hidden>Background activation, which goes to every colour on the wheel rather than to an item. Its share of the total, <code>b</code> divided by all activations, is the probability of a guess: the flat floor of the density. At the start <code>b</code> = 1 against a total of 6.46 gives a guess weight of 0.15. In bmm 1.5.0 <code>b</code> is part of the model's parameter list but fixed to 0 on its log scale, an activation of 1, because only its ratio to <code>c</code> and <code>a</code> enters the likelihood; here it moves so that its effect can be seen.</div>
       <input type="range" id="imm-b">
       <input type="number" id="imm-b-num" aria-label="b">
       <div class="ex-hint" id="imm-par-hint"></div>
@@ -130,9 +140,17 @@ $e^{-s d}$ is 1 at the target and falls faster with distance the larger `s` is, 
 the target gets `c`, and at `s` = 0 every item gets the full `c`. `kappa` sets the width of every
 peak and changes no weight. Multiplying `c`, `a` and `b` by the same number leaves every weight
 unchanged, so data cannot tell those three apart from their ratios, and a fit has to fix one of them:
-the original publication fixed `c` at 1, bmm fixes `b` at 1 (log `b` = 0 on bmm's link scale, the
-reference weight of the mixture). The page lets all three move so that each one's effect can be
+the original publication fixed `c` at 1, bmm fixes `b` at 1. Since bmm 1.5.0 `b` appears in the model's
+parameter list, fixed to 0 on its log scale, which is an activation of 1 and the reference weight of the
+mixture; bmm's documentation notes that freeing it would leave the other activations unidentified. The page lets all three move so that each one's effect can be
 seen.
+
+Since bmm 1.5.0 the model can also have variable precision ([van den Berg et al., 2012](https://doi.org/10.1073/pnas.1117465109)).
+With `variable_precision = TRUE` the precision of a response to an item's colour is no longer the same
+on every trial: the Fisher information $J$ of the memory is drawn from a gamma distribution with mean
+$J(\kappa)$ and scale `tau`, and each von Mises term of the density is averaged over that distribution.
+`kappa` is then the precision of the average trial, the weights do not change, and as `tau` goes to 0 the
+model returns to constant precision.
 
 ## The task
 
@@ -179,8 +197,10 @@ Each slider spans the prior mean ± 3 SD on that scale and moves evenly in log u
 number fields show natural units: `c`, `a` and `s` run from $e^{-3} = 0.05$ to $e^{3} = 20.1$, and
 `kappa` from $e^{-1} = 0.37$ to $e^{5} = 148$. They start at the prior means, $e^0 = 1$ for `c`, `a`
 and `s` and $e^2 = 7.39$ for `kappa`; the dashed curves and the "prior" bar keep these values. `b`
-has no prior because bmm fixes it at 1 (the "fixed to 0" in `?imm` is log `b`); its slider runs from
-0 to 5 to show what it does. Typed values outside the slider ranges are used as long as they are 0 or
+has no prior because bmm fixes it to 0 on the log scale, an activation of 1; its slider runs from
+0 to 5 to show what it does. `tau` has a normal(0, 1) prior on the log scale like `c`, `a` and `s`, so its
+slider runs from $e^{-3} = 0.05$ to $e^{3} = 20.1$ and starts at $e^0 = 1$; it appears when variable
+precision is on, and with it off the model has constant precision and the density is the one without `tau`. Typed values outside the slider ranges are used as long as they are 0 or
 more and `c`, `a` and `b` are not all 0. Reset returns everything to the start.
 
 ## Across task settings
@@ -213,7 +233,7 @@ The code updates with the controls. `dimm()` returns the density for one trial w
 `mu` and distances `dist` in radians, the target first. `imm()` defines the model for a data set in
 which each row is a trial: `nt_features` names the columns with the non-targets' colours,
 `nt_distances` the columns with their distances. `bmf()` writes the formula and `bmm()` estimates
-the parameters; `my_data` stands for your own data, and fitting runs Stan through brms. See the
+the parameters; `variable_precision = TRUE` adds `tau`, and `dimm()` takes `tau` since bmm 1.5.0, so `log` has to be named; `my_data` stands for your own data, and fitting runs Stan through brms. See the
 [IMM article](https://venpopov.com/bmm/articles/bmm_imm.html) and the reference pages for
 [`imm()`](https://venpopov.com/bmm/reference/imm.html) and
 [`dimm()`](https://venpopov.com/bmm/reference/IMMdist.html).

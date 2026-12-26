@@ -19,7 +19,8 @@ after the first names a model above it and says what it adds to that model or do
 ::: {.model-map role="navigation" aria-label="Model map: from the kind of response to a model"}
 - **A position on a circle**, such as a colour reproduced on a colour wheel
   - [`mixture2p`](models/mixture2p.qmd): is a response a memory of the target or a guess? The share of
-    memory responses and how precise they are.
+    memory responses and how precise they are. Capacity versions (`slot`, `slot_averaging`) and
+    trial-to-trial variable precision are switches on the page.
   - [`mixture3p`](models/mixture3p.qmd): `mixture2p` plus responses to the other items on the display.
     Do some responses go to a non-target?
   - [`imm`](models/imm.qmd): an alternative to `mixture3p`, with activations instead of proportions.
@@ -66,10 +67,11 @@ The same models by family, with what each page shows.
   target, to the other items by their closeness to the cued location, and to noise. Set size and
   spacing are part of the model.
 - [Two-parameter mixture model (`mixture2p`)](models/mixture2p.qmd): responses centred on the target,
-  or guesses. No task setting enters the likelihood.
+  or guesses. In the default version no task setting enters the likelihood; the capacity versions
+  depend on set size, and variable precision is a switch.
 - [Three-parameter mixture model (`mixture3p`)](models/mixture3p.qmd): adds responses to the
   non-targets. Their colours and their number enter the density; from set size 2 on, more
-  non-targets split the same weight.
+  non-targets split the same weight. Capacity versions and variable precision are switches.
 - [Signal discrimination model (`sdm`)](models/sdm.qmd): one distribution with a memory strength and a
   precision, and no separate guessing parameter. No task setting enters the likelihood.
 
