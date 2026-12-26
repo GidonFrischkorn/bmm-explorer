@@ -2,12 +2,14 @@
 // the standard-axis constants, z, the inverse x_at, the threshold and slope behind psychometric_threshold(), and
 // rpsychometric_function() against the probabilities it samples from.
 import { test } from "node:test";
+import fs from "node:fs";
 import assert from "node:assert/strict";
 import { loadFixtureSince, assertClose, assertCloseRel, closeError, relScale, SAMPLE_LIMIT } from "./helpers.mjs";
 import {
   PSYCHOMETRIC_SIGMOIDS, zConstants, psychometricZ, xAt, psychometricLogProbs, dpsychometric, psychometricProb, lapseWH, thresholdAt,
   shapePriors, RATE_PRIOR, designLevels, bandHalf
 } from "../../js/models/psychometric.js";
+import { DISTS } from "../../js/models/sdt.js";
 import { levelSample } from "../../js/lib/simulate.js";
 import { uniforms } from "../../js/lib/random.js";
 
@@ -187,4 +189,29 @@ test("the constant-stimuli design: seven levels over the range, evenly or in log
   assert.ok(Math.abs(bandHalf(0.5, 100) - 0.1) < 1e-15);
   assert.equal(bandHalf(0, 40), 0);
   assert.equal(bandHalf(1, 40), 0);
+});
+
+// The table of z_mid and z_span on the page is the one the port uses: every row of models/psychometric_function.qmd, four
+// decimals, against zConstants() (which parity-tests against bmm's .psychometric_z_constants()), and the way each sigmoid
+// reads the intensity.
+test("the page's table of z_mid and z_span equals the port's constants", () => {
+  const qmd = fs.readFileSync(new URL("../../models/psychometric_function.qmd", import.meta.url), "utf8");
+  for (const sg of SIGMOIDS) {
+    const row = qmd.split("\n").find(l => l.startsWith(`| \`${sg}\` |`));
+    assert.ok(row, `no table row for ${sg}`);
+    const cells = row.split("|").map(c => c.trim()).filter(Boolean);
+    const [zmid, zspan] = cells.slice(-2).map(c => +c.replace("−", "-"));
+    const k = zConstants(sg);
+    assert.ok(Math.abs(zmid - k.zmid) < 5e-5, `${sg} z_mid ${zmid} vs ${k.zmid}`);
+    assert.ok(Math.abs(zspan - k.zspan) < 5e-5, `${sg} z_span ${zspan} vs ${k.zspan}`);
+    assert.equal(/log x/.test(cells[2]), PSYCHOMETRIC_SIGMOIDS[sg].logX, `${sg}: axis column`);
+  }
+  // the worked example in the text: normal, midpoint 0.5, width 0.5, intensity 0.75
+  assert.ok(Math.abs(psychometricZ(0.75, 0.5, 0.5, "normal") - 1.645) < 1e-3);
+  assert.ok(Math.abs(Math.exp(DISTS.normal.lcdf(psychometricZ(0.75, 0.5, 0.5, "normal"))) - 0.95) < 1e-4);
+  // the closed forms named under the table
+  assert.ok(Math.abs(zConstants("logistic").zspan - 2 * Math.log(19)) < 1e-12);
+  assert.ok(Math.abs(zConstants("gumbel_min").zmid - Math.log(Math.log(2))) < 1e-12);
+  assert.ok(Math.abs(zConstants("gumbel_max").zmid + Math.log(Math.log(2))) < 1e-12);
+  assert.ok(Math.abs(zConstants("gumbel_min").zspan - (Math.log(-Math.log(0.05)) - Math.log(-Math.log(0.95)))) < 1e-12);
 });

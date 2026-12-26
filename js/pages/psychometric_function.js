@@ -81,17 +81,16 @@ function drawTiles(p, shown) {
   clear(svg);
   svg.setAttribute("viewBox", "0 0 440 250");
   const [lo, hi] = range(), frac = Math.min(1, Math.max(0, (U(shown) - U(lo)) / (U(hi) - U(lo))));
-  const t = task(), m = t === "yesno" ? 2 : t === "2afc" ? 2 : p.m, cols = Math.min(m, 5), size = 64, gap = 18;
+  const t = task(), m = t === "yesno" ? 1 : t === "2afc" ? 2 : p.m, cols = Math.min(m, 5), size = 64, gap = 18;
   const x0 = (440 - cols * size - (cols - 1) * gap) / 2, y0 = m > 5 ? 28 : 56;
   const target = t === "yesno" ? 0 : Math.min(1, m - 1);
   for (let i = 0; i < m; i++) {
     const x = x0 + (i % 5) * (size + gap), y = y0 + Math.floor(i / 5) * (size + 40);
-    const sig = i === target, empty = t === "yesno" && i === 1;
-    el("rect", { x, y, width: size, height: size, rx: 10, fill: "#f3f4f7", stroke: "#a3adb7", "stroke-width": 2.5, ...(empty ? { "stroke-dasharray": "6 5" } : {}) }, svg);
+    const sig = i === target;
+    el("rect", { x, y, width: size, height: size, rx: 10, fill: "#f3f4f7", stroke: "#a3adb7", "stroke-width": 2.5 }, svg);
     if (sig) el("rect", { x: x + 6, y: y + 6, width: size - 12, height: size - 12, rx: 6, fill: SIGNAL, "fill-opacity": (0.12 + 0.88 * frac).toFixed(2) }, svg);
     if (t !== "yesno") el("text", { x: x + size / 2, y: y + size + 22, "text-anchor": "middle", class: "task-note" }, svg).textContent = i + 1;
     if (sig) el("text", { x: x + size / 2, y: y + size + (t === "yesno" ? 22 : 44), "text-anchor": "middle", class: "sdt-note", fill: "#b04a00" }, svg).textContent = "stimulus";
-    if (empty) el("text", { x: x + size / 2, y: y + size + 22, "text-anchor": "middle", class: "task-note" }, svg).textContent = "none";
   }
   const note = t === "yesno" ? "Was the stimulus there? yes / no" : t === "2afc" ? "Which interval held the stimulus?" : `Which of ${m} alternatives held the stimulus?`;
   el("text", { x: 220, y: 238, "text-anchor": "middle", class: "task-note" }, svg).textContent = note;

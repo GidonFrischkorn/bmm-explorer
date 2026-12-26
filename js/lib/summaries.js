@@ -252,7 +252,7 @@ export function cswaldSummaries(v, q) {
 // sample's proportions or null.
 const num3 = v => String(+v.toPrecision(3));
 export function psychometricSummaries({ q, range, asym, p, thr, psiMid, levels, probs, ns, sampled }) {
-  const taskText = q.task === "yesno" ? "a yes/no trial: the stimulus, or none, and the observer answers yes or no"
+  const taskText = q.task === "yesno" ? "a yes/no trial: one stimulus, and the observer answers whether it was there"
     : q.task === "2afc" ? "a 2AFC trial with the stimulus in one of two intervals"
     : `${q.m === 8 ? "an" : "a"} ${q.m}-AFC trial with the stimulus in one of ${q.m} alternatives`;
   const where = thr.threshold === null
