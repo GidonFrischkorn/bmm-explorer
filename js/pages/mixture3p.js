@@ -59,7 +59,7 @@ const weights = (n, p, v) => { const e = eff(p, n, v); return [e.p_mem, ...Array
 
 function problems(p) {
   const out = [], lo = minN();
-  if (!Number.isInteger(p.set_size) || !inRange(p.set_size, lo, MAX_N)) out.push([["set_size"], "mix3-task-hint", `Set size must be a whole number from ${lo} to ${MAX_N}.`]);
+  if (!Number.isInteger(p.set_size) || !inRange(p.set_size, lo, MAX_N)) out.push([["set_size"], "mix3-task-hint", `Set size must be a whole number from ${lo} to ${MAX_N}` + (p.set_size === 1 && !capacity() ? ": at set size 1 there is no non-target for p_nt. The capacity versions allow 1." : ".")]);
   const bad = (capacity() ? ["kappa"] : PAR).filter(k => !inRange(p[k], 0, k === "kappa" ? Infinity : 1));
   if (bad.length) out.push([bad, "mix3-par-hint", capacity() ? "kappa must be a number ≥ 0." : "p_mem and p_nt must be numbers from 0 to 1, kappa a number ≥ 0."]);
   else if (!capacity() && p.p_mem + p.p_nt > 1 + 1e-9) out.push([["p_mem", "p_nt"], "mix3-par-hint", "p_mem + p_nt cannot exceed 1: guessing gets what remains."]);
@@ -81,7 +81,6 @@ function syncControls() {
   const cap = capacity();
   for (const [id, on] of [["p_mem", !cap], ["p_nt", !cap], ["K", cap], ["ptarget", cap], ["tau", vpOn()]]) $(`mix3-grp-${id}`).hidden = !on;
   pairs.set_size.setBounds({ min: minN(), max: MAX_N, step: 1 });
-  if (!cap && pairs.set_size.value === 1) { pairs.set_size.value = 2; lastN = 2; colours = null; }
   $("mix3-task-simple").hidden = cap;
   $("mix3-task-cap").hidden = !cap;
   $("mix3-across-simple-text").hidden = cap;
@@ -158,8 +157,8 @@ function drawWeights(n, p) {
   weightBars($("mix3-weights"), [
     { label: "now", weights: weights(n, p), opacity: 1 },
     { label: "start", weights: weights(n, START), opacity: 0.45 }
-  ], "M");
-  $("mix3-weights-text").textContent = `Now: M ${fmt(e.p_mem)}, ` + (n > 1 ? `non-targets ${fmt(e.p_nt)} (${fmt(e.p_nt / (n - 1))} each), ` : "") + `G ${fmt(guess(p, n))}.`;
+  ], "T");
+  $("mix3-weights-text").textContent = `Now: target ${fmt(e.p_mem)}, ` + (n > 1 ? `non-targets ${fmt(e.p_nt)} (${fmt(e.p_nt / (n - 1))} each), ` : "") + `G ${fmt(guess(p, n))}.`;
 }
 
 // Weights against set size with the parameters fixed. Simple: p_mem and p_nt do not depend on it, and one non-target's
@@ -266,7 +265,11 @@ $("mix3-reset").addEventListener("click", () => {
   draw();
 });
 $("mix3-copy").addEventListener("click", () => navigator.clipboard?.writeText($("mix3-code").textContent));
-$("mix3-version").addEventListener("change", draw);
+// Switching to simple from a capacity version at set size 1 moves to 2; typing 1 into the simple version is flagged instead.
+$("mix3-version").addEventListener("change", () => {
+  if (!capacity() && pairs.set_size.value === 1) { pairs.set_size.value = 2; lastN = 2; colours = null; }
+  draw();
+});
 $("mix3-vp").addEventListener("change", draw);
 
 for (const k of ["p_mem", "p_nt", "ptarget"]) pairs[k].setBounds({ min: 0, max: 1, step: 0.01 });

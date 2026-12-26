@@ -202,8 +202,8 @@ a > code { color: #0a58ca; }
   .ex-dash input[type="radio"], .ex-dash input[type="checkbox"] { width: 1.3rem; height: 1.3rem; margin: 0; }
   .ex-info { position: relative; margin: 0 6px 0 8px; }
   .ex-info::after { content: ""; position: absolute; left: calc(50% - 22px); top: calc(50% - 22px); width: 44px; height: 44px; }
-  .ex-dash .ex-controls:not(.ex-inline) > .ex-label { min-height: 44px; padding-top: calc(44px - 1.1rem); }
-  .ex-dash .ex-controls:not(.ex-inline) > .ex-label .ex-info::after { top: auto; bottom: 0; }
+  .ex-dash .ex-controls:not(.ex-inline) > .ex-label, .ex-dash .ex-controls:not(.ex-inline) > .ex-grp > .ex-label { min-height: 44px; padding-top: calc(44px - 1.1rem); }
+  .ex-dash .ex-controls:not(.ex-inline) > .ex-label .ex-info::after, .ex-dash .ex-controls:not(.ex-inline) > .ex-grp > .ex-label .ex-info::after { top: auto; bottom: 0; }
 }
 /* Tablet width: the panels stack from 1100 px (the docked sidebar leaves about 760 px of a 1024 px window, so three columns
    would draw every plot at under half size). The page scrolls here, so the one-screen height caps go and the plots keep their

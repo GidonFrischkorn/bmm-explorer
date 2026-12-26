@@ -1055,7 +1055,7 @@
       [
        "#mix3-weights > desc",
        "text",
-       "memory 0.33, non-targets 0.50 (0.17 each), guessing 0.17."
+       "target 0.33, non-targets 0.50 (0.17 each), guessing 0.17."
       ]
      ]
     },

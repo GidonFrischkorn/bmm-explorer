@@ -60,7 +60,7 @@ toc: false
       </div>
       <div class="ex-grp" id="mix2-grp-K" hidden>
       <div class="ex-label"><label for="mix2-K">K, capacity</label><button type="button" class="ex-info" aria-controls="mix2-K-info">i</button></div>
-      <div class="ex-info-pop" id="mix2-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). It sets the weight of memory together with the set size, so <code>p_mem</code> is not a parameter here. Above the largest set size in the data every item is remembered whatever <code>K</code> is, and bmm can estimate <code>K</code> only below it. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
+      <div class="ex-info-pop" id="mix2-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). It sets the weight of memory together with the set size, so <code>p_mem</code> is not a parameter here. bmm can estimate <code>K</code> only when it is below the largest set size in the data: under <code>slot</code>, any <code>K</code> at or above that set size remembers every item, so the data cannot tell those values apart. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
       <input type="range" id="mix2-K">
       <input type="number" id="mix2-K-num" aria-label="K">
       </div>
@@ -166,7 +166,7 @@ One trial is a colour reproduction. The participant sees a display of coloured i
 is cued, and the participant chooses its colour on a wheel. The response error is the angle between
 the chosen colour and the target's colour on the wheel, in radians from −π to π. This is all the
 model uses of the trial. The colours of the other items, their locations and the set size are not
-inputs of the density, which is why the Task settings panel is empty.
+inputs of the density in the `simple` version, which is why the Task settings panel is empty there. The capacity versions below add the set size to it.
 
 ## Explore
 
@@ -201,9 +201,9 @@ $\min(1, K / n)$ falls once $n$ exceeds `K`, and under `slot_averaging` it falls
 does get slots also holds fewer of them, so the peak widens. The Across set size panel draws the weight
 of memory and the share of responses within ±20° of the target for set sizes 1 to 8. Switch the version back to
 `simple` and the model is silent on set size again: there, parameters differ between set sizes only if
-a formula lets them. bmm states one limit of the capacity versions: with a single set size in the data,
-`K` is estimated only below that set size, because at or above it every item is remembered whatever `K`
-is. Vary the set size in the design.
+a formula lets them. bmm states one limit of the capacity versions: `K` can be estimated only when it is below the
+largest set size in the data. Under `slot`, any `K` at or above that set size remembers every item, so the
+data cannot tell those values apart. Vary the set size in the design.
 :::
 
 ## In bmm

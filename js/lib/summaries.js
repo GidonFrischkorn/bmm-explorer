@@ -127,16 +127,16 @@ export function mixture3pSummaries({ mu, p_mem, p_nt, maxN, minN = 2, version = 
     "mix3-wheel": n === 1 ? "Colour wheel with the target's colour at 0 degrees; no other colours." :
       `Colour wheel: target at 0 degrees, ${n === 2 ? "the non-target" : `${n - 1} non-targets`} at ` +
       `${list(mu.slice(1).map(m => fmt(m * DEG, 0)))} degrees.`,
-    "mix3-density": `Response-error density with ${n} items: memory weight ${share(p_mem)}, ${n === 1 ? "" : `${n === 2 ? "non-target" : "non-targets"} ${share(p_nt)}, `}` +
+    "mix3-density": `Response-error density with ${n} items: target weight ${share(p_mem)}, ${n === 1 ? "" : `${n === 2 ? "non-target" : "non-targets"} ${share(p_nt)}, `}` +
       `guessing ${share(g)}.`,
-    "mix3-weights": `Weights now: memory ${share(p_mem)}, ${n === 1 ? "" : n === 2 ? `non-target ${share(p_nt)}, ` : `non-targets ${share(p_nt)} (${one(n)} each), `}` +
+    "mix3-weights": `Weights now: target ${share(p_mem)}, ${n === 1 ? "" : n === 2 ? `non-target ${share(p_nt)}, ` : `non-targets ${share(p_nt)} (${one(n)} each), `}` +
       `guessing ${share(g)}.`,
     "mix3-across": version === "simple"
-      ? `Weights across set sizes ${minN} to ${maxN}: memory ${share(p_mem)}, all non-targets ${share(p_nt)} and guessing ${share(g)} ` +
+      ? `Weights across set sizes ${minN} to ${maxN}: target ${share(p_mem)}, all non-targets ${share(p_nt)} and guessing ${share(g)} ` +
         `at every set size; one non-target gets ${one(n)} at set size ${n} and ` +
         (n === maxN ? `${one(2)} at set size 2.` : `${one(maxN)} at set size ${maxN}.`)
-      : `Weights across set sizes ${minN} to ${maxN} under the ${version} version: the weight of memory falls as items are added and is shared ` +
-        `between the target and the non-targets. At set size ${n}: memory ${share(p_mem)}, non-targets ${share(p_nt)}, guessing ${share(g)}.`
+      : `Weights across set sizes ${minN} to ${maxN} under the ${version} version: the weight of memory (target and non-targets together) falls as items are added ` +
+        `and is shared between them. At set size ${n}: target ${share(p_mem)}, non-targets ${share(p_nt)}, guessing ${share(g)}.`
   };
 }
 
