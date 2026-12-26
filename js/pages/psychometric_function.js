@@ -237,7 +237,7 @@ function draw() {
   drawAcross(P, levels, probs, got, psiAt);
   if (got && sim.on) {
     sim.text.hidden = false;
-    sim.text.textContent = `Expected (this sample of ${sim.n} trials per level), by intensity: ${levels.map((x, i) => `${num3(x)}: ${pair(probs[i], got[i])}`).join(", ")}.`;
+    sim.text.textContent = `Expected (sample of ${sim.n} per level), left to right: ${levels.map((x, i) => pair(probs[i], got[i])).join(", ")}.`;
   } else sim.text.hidden = true;
   drawCode(P, v, thr, levels, shown);
   const sums = psychometricSummaries({ q: { task: t, m: raw.m, sigmoid: s }, range: range(), asym, p: v.p, thr, psiMid: P.psiMid, levels, probs, ns: NS, sampled: got });

@@ -86,8 +86,7 @@ toc: false
   <section class="ex-panel ex-p-bars" aria-label="Psychometric function">
     <div class="ex-panel-title">P(positive response) by intensity</div>
     <svg id="psy-curve" role="img" aria-label="Probability of a positive response against stimulus intensity, with the sigmoid, the two asymptotes, the midpoint, the width and the threshold"></svg>
-    <div class="ex-legend">Blue: P(positive response). Dashed curve: the sigmoid F alone. Dotted: the asymptotes. Vertical line and grey dot: the midpoint, F = 0.5.
-      Green bracket: the width, F = 0.05 to 0.95. Orange circle: the threshold at P.</div>
+    <div class="ex-legend">Dashed curve: F alone. Dotted: asymptotes. Grey dot: midpoint, F = 0.5. Green bracket: width, F = 0.05 to 0.95. Orange circle: threshold.</div>
   </section>
 
   <section class="ex-panel ex-p-across" aria-label="Constant-stimuli design">
@@ -96,10 +95,9 @@ toc: false
         <select id="psy-sim-n" aria-label="Trials per level"><option>10</option><option selected>40</option><option>160</option></select>
         <button type="button" class="btn btn-sm btn-outline-secondary" id="psy-sim-new">New sample</button><button type="button" class="ex-info" aria-controls="psy-sim-info" aria-label="About simulate">i</button></span>
     </div>
-    <div class="ex-info-pop" id="psy-sim-info" hidden>Draws the number of positive responses at each of the seven intensities, with the chosen trials per level, and marks the sample's proportions with black dots at that size's bars. Below the panel: each intensity with its expected proportion and, in brackets, the sample's. The sample keeps its random numbers while the sliders move, so it changes with the parameters; New sample draws other ones. In bmm: <code>rpsychometric_function()</code>, in the code under In bmm.</div>
+    <div class="ex-info-pop" id="psy-sim-info" hidden>Draws the number of positive responses at each of the seven intensities, with the chosen trials per level, and marks the sample's proportions with black dots at that size's bars. Below the panel: the expected proportion at each intensity, left to right, and, in brackets, the sample's. The sample keeps its random numbers while the sliders move, so it changes with the parameters; New sample draws other ones. In bmm: <code>rpsychometric_function()</code>, in the code under In bmm.</div>
     <svg id="psy-across" role="img" aria-label="Expected proportion of positive responses at seven intensities with a band of plus and minus two standard deviations for 10, 40 and 160 trials per level"></svg>
-    <div class="ex-legend"><span style="color:#9b4475">◆ 10</span>, <span style="color:#007353">■ 40</span>, <span style="color:#b04a00">▲ 160</span> trials per level: expected
-      proportion ± 2 SD. Light blue: the curve. Black dot, with simulate on: the sample.</div>
+    <div class="ex-legend"><span style="color:#9b4475">◆ 10</span>, <span style="color:#007353">■ 40</span>, <span style="color:#b04a00">▲ 160</span> trials per level, expected ± 2 SD. Black dot: the sample.</div>
     <div class="ex-legend ex-sim-text" id="psy-sim-text" hidden></div>
   </section>
 </div>
