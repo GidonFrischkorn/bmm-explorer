@@ -1,7 +1,6 @@
 // Page script for models/mixture2p.qmd: mixture2p(), the Zhang and Luck (2008) two-parameter mixture.
 import { dmixture2p } from "../models/circular.js";
-import { fastLogd, symmetricLogd, circmixSlots, PAGE_NODES, warmCircmix } from "../models/circmix.js";
-import { integrateExp } from "../lib/math.js";
+import { fastLogd, symmetricLogd, circmixSlots, circmixKappaMax, circmixWithin, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { linePlot } from "../lib/plot.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { link } from "../lib/links.js";
@@ -36,7 +35,7 @@ const version = () => $("mix2-version").value, vpOn = () => $("mix2-vp").checked
 // The arguments of dmixture2p() at these values: simple takes p_mem, the capacity versions K and set_size; tau 0 is
 // constant precision.
 const args = (p, v = version(), n = p.set_size) => ({
-  kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, version: v, ...(v === "simple" ? { p_mem: p.p_mem } : { K: p.K, set_size: n })
+  kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, vp_fast: true, version: v, ...(v === "simple" ? { p_mem: p.p_mem } : { K: p.K, set_size: n })
 });
 // The weight of memory: p_mem, min(1, K / set_size) for slot, and for slot averaging the probability that the item holds
 // at least one slot (an item without a slot is guessed).
@@ -46,10 +45,11 @@ function pMem(p, v = version(), n = p.set_size) {
   const { slots, extra } = circmixSlots(p.K, n);
   return slots >= 1 ? 1 : extra;
 }
-// Under variable precision the curve is evaluated at every second point and interpolated (js/models/circmix.js).
-const logdOf = q => { const f = (x, nodes = PAGE_NODES) => dmixture2p(x, { ...args(q), vp_nodes: nodes }); return vpOn() && q.tau > 0 ? fastLogd(symmetricLogd(f)) : f; };
+// Under variable precision the simulation grid is evaluated at every 8th to 32nd point and interpolated (js/models/circmix.js).
+const logdOf = q => { const f = (x, nodes = PAGE_NODES) => dmixture2p(x, { ...args(q), vp_nodes: nodes }); return vpOn() && q.tau > 0 ? fastLogd(symmetricLogd(f), circmixKappaMax(version(), q.kappa, q.K, q.set_size)) : f; };
 const floor = p => (1 - pMem(p)) / (2 * Math.PI);
-const within = (p, v = version(), n = p.set_size) => integrateExp(x => dmixture2p(x, args(p, v, n)), -WINDOW, WINDOW, vpOn() ? 20 : 160);
+// Simpson intervals follow the narrowest peak (circmix.js), which slot_averaging with many slots makes narrow.
+const within = (p, v = version(), n = p.set_size) => circmixWithin(x => dmixture2p(x, args(p, v, n)), WINDOW, circmixKappaMax(v, p.kappa, p.K, n), vpOn() ? 20 : 160);
 const inf = v => (v === Infinity ? "Inf" : v === -Infinity ? "-Inf" : v.toFixed(2));
 
 function problems(p) {

@@ -5,7 +5,7 @@
 // shape = J(kappa) / tau, scale = tau), on bmm's own composite Simpson grid in log J: the same nodes, the same
 // split into a mode scheme (gamma shape from 2) and a tail scheme (below 2), the same kappa(J) table. The names of
 // the helpers follow bmm's (.circmix_*). Held to bmm by tests/parity/circmix.test.mjs.
-import { LOG2PI, logSumExp } from "../lib/math.js";
+import { LOG2PI, logSumExp, integrateExp } from "../lib/math.js";
 
 // ---- special functions --------------------------------------------------------------------------------------------
 
@@ -263,19 +263,48 @@ function vpComponentTail(cosd, shape, tau, nodes, tab) {
   return logSumExp([lseLoop(terms) + Math.log(step / 3), Math.log(tail) - LOG2PI]);
 }
 
+// The integral of one component depends on the response only through cos(y - mu), so the pages tabulate it once for each
+// (shape, tau) at the Chebyshev points of [-1, 1] and interpolate (barycentric), which costs the same for any number
+// of components and points. Held to the direct integral by tests/lib/interpolated-logd.test.mjs.
+const CHEB_N = 40, chebC = Array.from({ length: CHEB_N + 1 }, (_, j) => Math.cos(Math.PI * j / CHEB_N));
+const chebW = chebC.map((_, j) => (j % 2 ? -1 : 1) * (j === 0 || j === CHEB_N ? 0.5 : 1));
+const tables = new Map();
+function vpTable(shape, tau, nodes, tab) {
+  const key = `${shape}|${tau}|${nodes}`;
+  let f = tables.get(key);
+  if (!f) {
+    const vals = chebC.map(c => vpComponent(c, shape, tau, nodes, tab));
+    f = c => {
+      let num = 0, den = 0;
+      for (let j = 0; j <= CHEB_N; j++) {
+        const d = c - chebC[j];
+        if (d === 0) return vals[j];
+        const t = chebW[j] / d;
+        num += t * vals[j];
+        den += t;
+      }
+      return num / den;
+    };
+    if (tables.size >= 64) tables.clear();
+    tables.set(key, f);
+  }
+  return f;
+}
+
 // log of the integral over J of one von Mises component with cos(y - mu) = cosd, density 1 / (2 pi) included
 export const vpComponent = (cosd, shape, tau, nodes, tab) =>
   (shape < 2 ? vpComponentTail : vpComponentMode)(cosd, shape, tau, nodes, tab);
 
 // log density of one response under variable precision: components with weights exp(logw), guessing with
 // exp(logwGuess). tau = 0 is constant precision, tau = Infinity uniform memory.
-export function circmixVpLd(cosd, logw, logwGuess, kappa, tau, nodes = 81, tab = kappaTable()) {
+export function circmixVpLd(cosd, logw, logwGuess, kappa, tau, nodes = 81, tab = kappaTable(), fast = false) {
   if (Number.isNaN(tau) || Number.isNaN(kappa)) return NaN;
   if (tau === 0) return circmixLd(cosd, logw, logwGuess, kappa);
   if (tau === Infinity || vpUniform(circmixJ(kappa), tau)) kappa = Math.min(kappa, 0);
   const J = circmixJ(kappa), shape = J / tau;
   if (!(tau > 0 && !vpUniform(J, tau) && 8 * Math.sqrt(trigamma(Math.max(shape, 1))) >= 1e-6)) return circmixLd(cosd, logw, logwGuess, kappa);
-  const memory = logSumExp(logw.map((w, k) => w + vpComponent(cosd[k], shape, tau, nodes, tab)));
+  const component = fast ? vpTable(shape, tau, nodes, tab) : c => vpComponent(c, shape, tau, nodes, tab);
+  const memory = logSumExp(logw.map((w, k) => w + component(cosd[k])));
   return logSumExp([memory, logwGuess - LOG2PI]);
 }
 
@@ -291,14 +320,14 @@ export function circmixSlots(K, setSize) {
 // adds Fisher information, J_j = j J(kappa). logw holds the item weights given that the item is held; an item with no
 // slot is guessed. Under variable precision the sum of j gamma draws is gamma(j J(kappa) / tau, tau), so kappa_j
 // goes in with the same tau.
-export function circmixSlotAveragingLd(cosd, logw, K, setSize, kappa, tau, nodes = 81) {
+export function circmixSlotAveragingLd(cosd, logw, K, setSize, kappa, tau, nodes = 81, fast = false) {
   const { slots, extra } = circmixSlots(K, setSize), single = circmixJ(kappa);
   const held = slots >= 0.5;
   const high = extra > 0
-    ? Math.log(extra) + circmixVpLd(cosd, logw, -Infinity, circmixKappa((slots + 1) * single), tau, nodes)
+    ? Math.log(extra) + circmixVpLd(cosd, logw, -Infinity, circmixKappa((slots + 1) * single), tau, nodes, undefined, fast)
     : -Infinity;
   const low = held
-    ? Math.log1p(-extra) + circmixVpLd(cosd, logw, -Infinity, circmixKappa(slots * single), tau, nodes)
+    ? Math.log1p(-extra) + circmixVpLd(cosd, logw, -Infinity, circmixKappa(slots * single), tau, nodes, undefined, fast)
     : Math.log1p(-extra) - LOG2PI;
   return logSumExp([low, high]);
 }
@@ -352,16 +381,45 @@ export function interpolatedLogd(logd, stride, nodes) {
     return out;
   };
 }
-// The pages' two grids: the 361 points of the density plot (every second point is evaluated) and the 4097 of the
-// simulation (every sixteenth), both periodic on [-pi, pi]; other point sets, such as the window of the share within +-20 degrees, are exact.
-export const PLOT_STRIDE = { 361: 2, 4097: 32 };
-// The simulation's grid only draws samples, which a density within 0.5% of the peak serves, so it takes 31 integration nodes.
-export const PLOT_NODES = { 361: 41, 4097: 31 };
-export const fastLogd = logd => xs => (PLOT_STRIDE[xs.length] ? interpolatedLogd(logd, PLOT_STRIDE[xs.length], PLOT_NODES[xs.length])(xs) : logd(xs));
+// The pages' two grids, both periodic on [-pi, pi]; other point sets, such as the window of the share within +-20 degrees, are exact.
+// The plot's 361 points are all evaluated. The simulation grid, which only draws samples, takes every 32nd point, or
+// every 16th or 8th where the peak is narrow: the grid step times the stride may not exceed 0.55 of the peak's SD, the SD
+// being 1 / sqrt(kappa) in radians with kappa the largest precision of any slot count. Over the sliders' ranges the drawn
+// curve then stays within 2e-4 of the peak of the 81-node density on the plot and 3e-4 on the simulation grid
+// (tests/lib/interpolated-logd.test.mjs). Where
+// even the finest stride of the simulation grid is too coarse (kappa above about 1500 per slot) that stride is kept.
+const STRIDES = { 361: [1], 4097: [32, 16, 8] }, STEP_PER_SD = { 361: 0.5, 4097: 0.55 };
+export function plotStride(length, kappaMax = 0) {
+  const ladder = STRIDES[length];
+  if (!ladder) return 1;
+  const step = 360 / (length - 1), sd = 180 / Math.PI / Math.sqrt(Math.max(kappaMax, 1e-9));
+  return ladder.find(s => step * s <= STEP_PER_SD[length] * sd) ?? ladder.at(-1);
+}
+// 41 nodes, the least bmm accepts, on every grid.
+export const fastLogd = (logd, kappaMax = 0) => xs => {
+  const stride = plotStride(xs.length, kappaMax);
+  return STRIDES[xs.length] ? interpolatedLogd(logd, stride, PAGE_NODES)(xs) : logd(xs);
+};
 
-// The pages integrate over J on 41 nodes instead of bmm's 81: the curves differ by at most 1.1e-4 of the peak
-// (kappa 0.37 to 148, tau 0.05 to 20), under a hundredth of a pixel, at half the cost. The code a page prints and the
-// parity tests use bmm's 81.
+// The largest precision a component can have: kappa, or under slot_averaging that of the most slots an item can hold.
+export function circmixKappaMax(version, kappa, K, setSize) {
+  if (version !== "slot_averaging") return kappa;
+  const { slots, extra } = circmixSlots(K, setSize), most = Math.max(1, slots + (extra > 0 ? 1 : 0));
+  return circmixKappa(most * circmixJ(kappa));
+}
+
+// Simpson intervals for the share within +-window of a narrow-peaked density: a step of a quarter of the narrowest
+// peak's SD, at least `least`, at most 2000.
+export const withinIntervals = (kappaMax, window, least = 20) => {
+  const sd = 1 / Math.sqrt(Math.max(kappaMax, 1e-9));
+  return Math.min(2000, Math.max(least, 2 * Math.ceil(window / (sd / 4))));
+};
+// The share of responses within +-window: logd takes the points (and the nodes of the page's integration).
+export const circmixWithin = (logd, window, kappaMax, least = 20) => integrateExp(logd, -window, window, withinIntervals(kappaMax, window, least));
+
+// The pages integrate over J on 41 nodes instead of bmm's 81 (41 is the least bmm accepts): over the sliders' ranges
+// (kappa 0.37 to 148, tau 0.05 to 20, K 0.61 to 12.2, set size 1 to 8, all versions) the curves differ by at most
+// 6.4e-5 of the peak from the 81-node density, at half the cost. The code a page prints and the parity tests use bmm's 81.
 export const PAGE_NODES = 41;
 
 // A density that is even in x (the target alone, centred on 0) needs only |x|.
@@ -383,6 +441,7 @@ export function warmCircmix() {
   for (const tau of [0.1, 0.5, 2, 10]) for (const kappa of [1, 6, 40]) for (let i = 0; i <= 12; i++) {
     const c = Math.cos(Math.PI * i / 12);
     circmixVpLd([c, -c], lw, lg, kappa, tau, PAGE_NODES);
-    if (i % 4 === 0) circmixSlotAveragingLd([c, -c], [0, 0], 2.5, 4, kappa, tau, PAGE_NODES);
+    circmixVpLd([c, -c], lw, lg, kappa, tau, PAGE_NODES, undefined, true);
+    if (i % 4 === 0) circmixSlotAveragingLd([c, -c], [0, 0], 2.5, 4, kappa, tau, PAGE_NODES, true);
   }
 }

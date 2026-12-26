@@ -66,7 +66,7 @@ toc: false
       </div>
       <div class="ex-grp" id="mix3-grp-K" hidden>
       <div class="ex-label"><label for="mix3-K">K, capacity</label><button type="button" class="ex-info" aria-controls="mix3-K-info">i</button></div>
-      <div class="ex-info-pop" id="mix3-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). With the set size it sets how often a response comes from memory. bmm can estimate <code>K</code> only when it is below the largest set size in the data: under <code>slot</code>, any <code>K</code> at or above that set size remembers every item, so the data cannot tell those values apart. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
+      <div class="ex-info-pop" id="mix3-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). With the set size it sets how often a response comes from memory. Under <code>slot</code>, bmm cannot identify <code>K</code> above the largest set size in the data, where every item is remembered whatever <code>K</code> is. With a single set size the capacity rule of either version cannot be tested, and bmm estimates <code>K</code> from that set size's responses, only below it. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
       <input type="range" id="mix3-K">
       <input type="number" id="mix3-K-num" aria-label="K">
       </div>
@@ -227,9 +227,9 @@ runs from 2 to 8 for `simple` and from 1 to 8 for the capacity versions. The Acr
 In the capacity versions the weights themselves depend on set size: with `K` and `ptarget` fixed, the
 weight of memory falls as items are added once the set size passes `K`, and the target keeps the share
 `ptarget` of it. Under `slot_averaging` an item that does get slots also holds fewer of them, so every
-peak widens. bmm states one limit: `K` can be estimated only when it is below the largest set size in the data.
-Under `slot`, any `K` at or above that set size remembers every item, so the data cannot tell those
-values apart. Vary the set size in the design.
+peak widens or stays as wide. bmm states two limits. Under `slot`, `K` is not identified above the largest set size in the
+data, where every item is remembered whatever `K` is. With a single set size the capacity rule of either version
+cannot be tested, and `K` is estimated from that set size's responses, only below it. Vary the set size in the design.
 :::
 
 ## In bmm
@@ -247,7 +247,7 @@ colours in radians, the target first. `mixture3p()` defines the model for a data
 row is a trial: `resp_error` is the response error, `nt_features` names the columns with the
 non-targets' colours, and `set_size` is the number of items on the display; `version` and
 `variable_precision` choose the versions above. Since bmm 1.5.0 `dmixture3p()` takes `tau`, `K`, `ptarget` and `version`, and
-`log` has to be named. `bmf()` writes the formula
+`log` has to be named. The arguments `version`, `variable_precision`, `tau`, `K` and `ptarget` in the printed code need bmm 1.5.0; the `simple` version without variable precision also runs on 1.4.2. `bmf()` writes the formula
 and `bmm()` estimates the parameters; `my_data` stands for your own data, and fitting runs Stan
 through brms. In the formula bmm calls `p_mem` `thetat` and `p_nt` `thetant`. See the
 [mixture models article](https://venpopov.com/bmm/articles/bmm_mixture_models.html) and the

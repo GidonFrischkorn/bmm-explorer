@@ -1,6 +1,6 @@
 // Page script for models/mixture3p.qmd: mixture3p(), the Bays et al. (2009) three-parameter mixture.
 import { dmixture3p } from "../models/circular.js";
-import { fastLogd, symmetricLogd, circmixSlots, circmixVpLd, circmixSlotAveragingLd, PAGE_NODES, warmCircmix } from "../models/circmix.js";
+import { fastLogd, symmetricLogd, circmixKappaMax, circmixSlots, circmixVpLd, circmixSlotAveragingLd, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { dvonmises } from "../lib/math.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { linePlot, el } from "../lib/plot.js";
@@ -102,11 +102,12 @@ const wheel = colourWheel($("mix3-wheel"), (i, mu) => {
 
 // The model's arguments at these values and item locations. The capacity versions read the set size from the length of mu.
 const args = (mu, p, v = version()) => ({
-  mu, kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, version: v, ...(v === "simple" ? { p_mem: p.p_mem, p_nt: p.p_nt } : { K: p.K, ptarget: p.ptarget })
+  mu, kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, vp_fast: true, version: v, ...(v === "simple" ? { p_mem: p.p_mem, p_nt: p.p_nt } : { K: p.K, ptarget: p.ptarget })
 });
 const constant = () => !capacity() && !vpOn();
-// Under variable precision the curve is evaluated at every second point and interpolated (js/models/circmix.js).
-const logdOf = (mu, p) => { const f = (x, nodes = PAGE_NODES) => dmixture3p(x, { ...args(mu, p), vp_nodes: nodes }); return vpOn() && p.tau > 0 ? fastLogd(f) : f; };
+// Under variable precision the simulation grid is evaluated at every 8th to 32nd point and interpolated (js/models/circmix.js).
+const kmax = (p, n) => circmixKappaMax(version(), p.kappa, p.K, n);
+const logdOf = (mu, p) => { const f = (x, nodes = PAGE_NODES) => dmixture3p(x, { ...args(mu, p), vp_nodes: nodes }); return vpOn() && p.tau > 0 ? fastLogd(f, kmax(p, mu.length)) : f; };
 
 // The components on CIRC_X, stacked in this order: guessing floor, non-targets, target. At constant precision with the
 // simple version they are von Mises densities. Otherwise the target's part comes from a model with the target alone and
@@ -122,10 +123,10 @@ function components(mu, p, now, n = mu.length) {
   }
   const M = e.p_mem + e.p_nt, tau = vpOn() ? p.tau : 0;
   const one = x => (version() === "slot_averaging"
-    ? circmixSlotAveragingLd([Math.cos(x)], [0], p.K, n, p.kappa, tau, PAGE_NODES)
-    : circmixVpLd([Math.cos(x)], [Math.log(M)], Math.log1p(-M), p.kappa, tau, PAGE_NODES));
+    ? circmixSlotAveragingLd([Math.cos(x)], [0], p.K, n, p.kappa, tau, PAGE_NODES, true)
+    : circmixVpLd([Math.cos(x)], [Math.log(M)], Math.log1p(-M), p.kappa, tau, PAGE_NODES, undefined, true));
   const total = now;
-  const oneComp = M > 0 ? (tau > 0 ? fastLogd(symmetricLogd(xs => xs.map(one))) : xs => xs.map(one))(CIRC_X).map(Math.exp) : CIRC_X.map(() => 0);
+  const oneComp = M > 0 ? (tau > 0 ? fastLogd(symmetricLogd(xs => xs.map(one)), kmax(p, n)) : xs => xs.map(one))(CIRC_X).map(Math.exp) : CIRC_X.map(() => 0);
   const base = CIRC_X.map(() => floor);
   const top1 = total.map((t, i) => Math.max(base[i], t - (M > 0 ? e.p_mem / M * (oneComp[i] - (1 - M) / TAU) : 0)));
   return { base, top1, top2: total };
@@ -195,7 +196,7 @@ const rvec = v => `c(${v.join(", ")})`;
 const logRatio = (a, b) => (a === 0 ? "-Inf" : b === 0 ? "Inf" : Math.log(a / b).toFixed(2));
 
 function drawCode(mu, p, atLimit) {
-  const nt = mu.length - 1, cols = nt === 1 ? '"nt_col1"' : `paste0("nt_col", 1:${nt})`;
+  const nt = mu.length - 1, cols = nt <= 1 ? '"nt_col1"' : `paste0("nt_col", 1:${nt})`;
   const cap = capacity(), v = version(), vp = vpOn(), g = guess(p, mu.length);
   const weightArgs = cap ? `K = ${p.K}, ptarget = ${p.ptarget}` : `p_mem = ${p.p_mem}, p_nt = ${atLimit ? `1 - ${p.p_mem}` : p.p_nt}`;
   const dpars = `mu = ${rvec(mu)}, kappa = ${p.kappa}, ${weightArgs}` + (vp ? `, tau = ${p.tau}` : "") + (cap ? `, version = "${v}"` : "");
@@ -210,7 +211,7 @@ x <- seq(-pi, pi, length.out = 361)
 d <- dmixture3p(x = x, ${dpars}, log = FALSE)
 plot(x * 180 / pi, d, type = "l", xlab = "response error (degrees)", ylab = "density")
 ${sim.on ? simCode(sim.n, `rmixture3p(n = n, ${dpars})`, WINDOW) + "\n" : ""}
-# fit: one row per trial; resp_error and nt_col* (non-target colours) in radians${cap ? "; set_size is a column that should vary across trials" : ""}
+# fit: one row per trial; resp_error and nt_col* (non-target colours) in radians${cap ? "; set_size is a column that should vary across trials" : ""}${nt === 0 ? "\n# a trial with one item has no non-target: its nt_col1 is NA" : ""}
 model <- mixture3p(resp_error = "resp_error",
                    nt_features = ${cols},
                    set_size = ${cap ? '"set_size"' : mu.length}${cap ? `,

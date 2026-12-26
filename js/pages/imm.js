@@ -1,7 +1,6 @@
 // Page script for models/imm.qmd: the interference measurement model, imm(version = "full").
 import { dimm, immWeights } from "../models/circular.js";
-import { fastLogd, PAGE_NODES, warmCircmix } from "../models/circmix.js";
-import { integrateExp } from "../lib/math.js";
+import { fastLogd, circmixWithin, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { linePlot, el, clear, marker } from "../lib/plot.js";
 import { circularPlot, CIRC_X, DEG, wrap } from "../lib/circular-plot.js";
@@ -66,10 +65,10 @@ function layout(n, spacing, cols = colours, how = mode) {
 // The across-set-size panel always uses the circle preset, whatever was dragged.
 const preset = n => layout(n, maxSpacing(n), null, "preset");
 
-const pWithin = (lay, p) => integrateExp(x => dimm(x, { mu: lay.mu, dist: lay.dist, vp_nodes: PAGE_NODES, ...p }), -WINDOW, WINDOW, p.tau > 0 ? 20 : 160);
-// Under variable precision the share within the window uses 20 Simpson intervals (error below 5e-6, measured over kappa 0.37 to 148,
-// tau 0.05 to 20) and the curve is evaluated at every second point and interpolated (js/models/circmix.js).
-const logdOf = (lay, q) => { const f = (x, nodes = PAGE_NODES) => dimm(x, { mu: lay.mu, dist: lay.dist, ...q, vp_nodes: nodes }); return q.tau > 0 ? fastLogd(f) : f; };
+const pWithin = (lay, p) => circmixWithin(x => dimm(x, { mu: lay.mu, dist: lay.dist, vp_nodes: PAGE_NODES, vp_fast: true, ...p }), WINDOW, p.kappa, p.tau > 0 ? 20 : 160);
+// The share within the window takes as many Simpson intervals as the peak's width needs (circmix.js); under variable
+// precision at least 20, and the simulation grid is evaluated at every 8th to 32nd point and interpolated (js/models/circmix.js).
+const logdOf = (lay, q) => { const f = (x, nodes = PAGE_NODES) => dimm(x, { mu: lay.mu, dist: lay.dist, ...q, vp_nodes: nodes, vp_fast: true }); return q.tau > 0 ? fastLogd(f, q.kappa) : f; };
 // The starting curves depend on the precision switch and the layout only, so they are computed once for each.
 const memo = new Map();
 const cached = (key, make) => { const k = `${vpOn()}|${key}`; if (!memo.has(k)) memo.set(k, make()); return memo.get(k); };

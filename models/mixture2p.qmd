@@ -60,7 +60,7 @@ toc: false
       </div>
       <div class="ex-grp" id="mix2-grp-K" hidden>
       <div class="ex-label"><label for="mix2-K">K, capacity</label><button type="button" class="ex-info" aria-controls="mix2-K-info">i</button></div>
-      <div class="ex-info-pop" id="mix2-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). It sets the weight of memory together with the set size, so <code>p_mem</code> is not a parameter here. bmm can estimate <code>K</code> only when it is below the largest set size in the data: under <code>slot</code>, any <code>K</code> at or above that set size remembers every item, so the data cannot tell those values apart. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
+      <div class="ex-info-pop" id="mix2-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). It sets the weight of memory together with the set size, so <code>p_mem</code> is not a parameter here. Under <code>slot</code>, bmm cannot identify <code>K</code> above the largest set size in the data, where every item is remembered whatever <code>K</code> is. With a single set size the capacity rule of either version cannot be tested, and bmm estimates <code>K</code> from that set size's responses, only below it. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
       <input type="range" id="mix2-K">
       <input type="number" id="mix2-K-num" aria-label="K">
       </div>
@@ -139,7 +139,7 @@ $\kappa$. In bmm's model formulas `p_mem` is called `thetat` and is estimated on
 `kappa` sets how narrow the peak is. The two do not trade off: changing `kappa` moves no weight, and
 changing `p_mem` leaves the width of the peak alone. bmm fixes the location of the memory
 component, `mu` in its formulas, at 0 by default; a systematic bias in the responses can be
-estimated by adding `mu ~ 1` to the formula.
+estimated by adding `mu ~ 1` to the formula (this name needs bmm 1.5.0; earlier releases call the location parameter by another name).
 
 Since bmm 1.5.0 the model has two more choices, both on this page. The `version` says where the
 weight of memory comes from. In `simple`, the version above, `p_mem` is a free parameter. In the
@@ -198,12 +198,12 @@ as long as they are 0 or more. Reset returns both parameters to their starting v
 In the capacity versions the likelihood does have a set-size variable. With `kappa` and `K` fixed, a
 larger set size leaves each item less of the capacity: under `slot` the weight of memory
 $\min(1, K / n)$ falls once $n$ exceeds `K`, and under `slot_averaging` it falls too, while an item that
-does get slots also holds fewer of them, so the peak widens. The Across set size panel draws the weight
+does get slots also holds fewer of them, so the peak widens or stays as wide. The Across set size panel draws the weight
 of memory and the share of responses within ±20° of the target for set sizes 1 to 8. Switch the version back to
 `simple` and the model is silent on set size again: there, parameters differ between set sizes only if
-a formula lets them. bmm states one limit of the capacity versions: `K` can be estimated only when it is below the
-largest set size in the data. Under `slot`, any `K` at or above that set size remembers every item, so the
-data cannot tell those values apart. Vary the set size in the design.
+a formula lets them. bmm states two limits. Under `slot`, `K` is not identified above the largest set size in the
+data, where every item is remembered whatever `K` is. With a single set size the capacity rule of either version
+cannot be tested, and `K` is estimated from that set size's responses, only below it. Vary the set size in the design.
 :::
 
 ## In bmm
@@ -221,7 +221,7 @@ radians; since bmm 1.5.0 it takes `tau`, `K`, `set_size` and `version`, and `log
 `mixture2p()` defines the model for a data set in which each row is a trial and
 `resp_error` holds the response error in radians; `version` and `variable_precision` choose the
 versions above, and the capacity versions also need `set_size`, a column of the data. The comment in the code gives `thetat`, which is `p_mem` on the logit scale (the capacity versions
-estimate `K` on the log scale instead).
+estimate `K` on the log scale instead). The arguments `version`, `variable_precision`, `tau`, `K` and `set_size` in the printed code need bmm 1.5.0; the `simple` version without variable precision also runs on 1.4.2.
 `bmf()` writes the formula and `bmm()` estimates the parameters; `my_data` stands for your own data,
 and fitting runs Stan through brms. See the
 [mixture models article](https://venpopov.com/bmm/articles/bmm_mixture_models.html) and the

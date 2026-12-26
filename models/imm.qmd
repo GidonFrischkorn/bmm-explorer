@@ -234,7 +234,7 @@ The code updates with the controls. `dimm()` returns the density for one trial w
 `mu` and distances `dist` in radians, the target first. `imm()` defines the model for a data set in
 which each row is a trial: `nt_features` names the columns with the non-targets' colours,
 `nt_distances` the columns with their distances. `bmf()` writes the formula and `bmm()` estimates
-the parameters; `variable_precision = TRUE` adds `tau`, and `dimm()` takes `tau` since bmm 1.5.0, so `log` has to be named; `my_data` stands for your own data, and fitting runs Stan through brms. See the
+the parameters; `variable_precision = TRUE` adds `tau`, and `dimm()` takes `tau` since bmm 1.5.0, so `log` has to be named (the printed call needs bmm 1.5.0 wherever it has `tau` or `variable_precision`); `my_data` stands for your own data, and fitting runs Stan through brms. See the
 [IMM article](https://venpopov.com/bmm/articles/bmm_imm.html) and the reference pages for
 [`imm()`](https://venpopov.com/bmm/reference/imm.html) and
 [`dimm()`](https://venpopov.com/bmm/reference/IMMdist.html).
