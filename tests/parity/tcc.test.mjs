@@ -118,3 +118,23 @@ if (cx) {
     assert.ok(Math.abs(tccClassProbs(lp).reduce((a, b) => a + b, 0) - 1) < 1e-7);
   });
 }
+
+// The closed forms the page's shape note prints (scaled to 1 at the target and 0 opposite, x in radians) against bmm's
+// similarity vectors from the fixture, and the two values its example quotes.
+if (fx) {
+  const closed = {
+    laplace: (k, x) => (Math.exp(-k * x) - Math.exp(-k * Math.PI)) / (1 - Math.exp(-k * Math.PI)),
+    vonmises: (k, x) => (Math.exp(k * (Math.cos(x) - 1)) - Math.exp(-2 * k)) / (1 - Math.exp(-2 * k))
+  };
+  test("the closed forms in the page's shape note match bmm's tcc_similarity()", () => {
+    for (const cell of cells("tcc_similarity")) {
+      const { shape, kappa, n_options } = cell.args;
+      if (kappa < 1e-3) continue;   // the closed form loses its digits where bmm uses expm1() (kappa 1e-9)
+      const sim = [].concat(cell.similarity), got = sim.map((_, k) => closed[shape](kappa, Math.PI * k / (n_options / 2)));
+      assertClose(got, sim, 1e-10, `${shape} kappa ${kappa} n ${n_options}`);
+      assert.ok(Math.abs(sim[0] - 1) < 1e-12 && Math.abs(sim.at(-1)) < 1e-12);
+    }
+    assert.equal(tccSimilarity("laplace", 2.86)[20].toFixed(2), "0.37");
+    assert.equal(tccSimilarity("vonmises", 2.86)[20].toFixed(2), "0.84");
+  });
+}

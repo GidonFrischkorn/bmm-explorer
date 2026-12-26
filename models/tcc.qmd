@@ -18,10 +18,10 @@ toc: false
         <div class="ex-panel-title">Task settings</div>
         <div class="ex-controls">
           <div class="ex-label"><label for="tcc-n_options">n_options, options on the wheel</label><button type="button" class="ex-info" aria-controls="tcc-n_options-info">i</button></div>
-          <div class="ex-info-pop" id="tcc-n_options-info" hidden>The number of options the participant could choose from: 360 for a colour wheel in 1-degree steps, 180 for orientation. It is part of the model, not a resolution setting: every option draws its own noise, so the more options lie near the target, the more often one of them wins. At the start, 0.69 of the responses fall within ±20° of the target on 360 options and 0.55 on 36 options (10° apart), with <code>d</code> and the similarity unchanged. Values of <code>d</code> fitted with different <code>n_options</code> are not on one scale.</div>
+          <div class="ex-info-pop" id="tcc-n_options-info" hidden>The number of options the participant could choose from: 360 for a colour wheel in 1-degree steps, 180 for orientation. It is part of the model, not a resolution setting: every option draws its own noise, and an option near the target has a raised mean signal, so a finer wheel puts more options near the target and the winner is more often one of them. The extra options far from the target compete as well; the computed net effect is that the share near the target rises. At the start, 0.69 of the responses fall within ±20° of the target on 360 options and 0.55 on 36 options (10° apart), with <code>d</code> and the similarity unchanged. The window covers a wider arc on the coarser wheel (±25° against ±20.5°), so counting does not produce this difference. Values of <code>d</code> fitted with different <code>n_options</code> are not on one scale.</div>
           <select id="tcc-n_options" aria-label="n_options"><option value="12">12</option><option value="36">36</option><option value="72">72</option><option value="180">180</option><option value="360" selected>360</option></select>
           <div class="ex-label"><span id="tcc-shape-label">Similarity shape</span><button type="button" class="ex-info" aria-controls="tcc-shape-info">i</button></div>
-          <div class="ex-info-pop" id="tcc-shape-info" hidden>How the similarity of an option to the target falls with its distance on the wheel: <code>exp(-kappa |x|)</code> for <code>"laplace"</code>, <code>exp(kappa (cos x - 1))</code> for <code>"vonmises"</code>, each scaled to 1 at the target and 0 opposite it. The same <code>kappa</code> gives different widths: at <code>kappa</code> = 2.86, an option 20° away has similarity 0.37 under <code>"laplace"</code> and 0.84 under <code>"vonmises"</code>. In the TCC the similarity is measured in a separate task and fixed, not estimated.</div>
+          <div class="ex-info-pop" id="tcc-shape-info" hidden>How the similarity f(x) of an option to the target falls with its distance x from it, with x in radians (180° = π). For <code>"laplace"</code>, f(x) = (exp(-kappa x) − exp(-kappa π)) / (1 − exp(-kappa π)); for <code>"vonmises"</code>, f(x) = (exp(kappa (cos x − 1)) − exp(-2 kappa)) / (1 − exp(-2 kappa)). Both are 1 at the target (x = 0) and 0 opposite it (x = π); this is what <code>tcc_similarity()</code> returns and what the task drawing shows. The same <code>kappa</code> gives different widths: at <code>kappa</code> = 2.86, an option 20° away (x = 0.35) has similarity 0.37 under <code>"laplace"</code> and 0.84 under <code>"vonmises"</code>. In the TCC the similarity is measured in a separate task and fixed, not estimated.</div>
           <div class="ex-options" role="radiogroup" aria-labelledby="tcc-shape-label">
             <label><input type="radio" name="tcc-shape" value="laplace" checked> laplace</label>
             <label><input type="radio" name="tcc-shape" value="vonmises"> vonmises</label>
@@ -95,8 +95,9 @@ with a 120-node Gauss-Legendre rule, and this page does the same on the same nod
 `d` is the memory strength of the independent-noise model. It is not the d′ that Schurgin et al. (2020) report:
 that comes from a version of the model with correlated noise and is larger. Across the subjects and set sizes of their
 Figure 3 data, bmm's help page gives a median ratio of 1.60. The model has no
-guessing parameter and no precision parameter. Guessing is the limit $d \to 0$, where all options are equally likely,
-and the width of the response distribution comes from the similarity, which is given.
+guessing parameter and no parameter for the spread of the errors. Guessing is the limit $d \to 0$, where all options are
+equally likely. The spread of the errors, measured here by the mean absolute error, comes from $d$ and the similarity
+together: it shrinks as $d$ grows, and the similarity, which is given, sets how far.
 
 ## The task
 
@@ -129,18 +130,23 @@ more and `kappa` is above 0. The default `d_max` of 30 in `tcc()` is the upper e
 probabilities from; `dtcc()` has no such limit, and the page warns when `d` passes it. Reset returns everything to the
 starting values.
 
-A sharper similarity does not make the responses sharper. With a narrow similarity (a large `kappa`) the target's
-neighbours get no lift from it, so the target competes against all other options alone, and at a small `d` the
-largest of the noise signals often wins. A broad similarity lets the neighbours share the target's signal, which
-puts the responses near the target at the cost of precision.
+Whether a sharper similarity (a larger `kappa`) narrows the responses depends on `d`. When `d` is large, the
+target's own signal beats the distant options reliably, and a sharper similarity narrows the errors: with the Laplace
+shape at `d` = 6, the mean |error| is 2.0° at `kappa` = 2.86 and 0.7° at `kappa` = 8. When `d` is small, the target
+hardly stands out from the noise, and a sharper similarity gives its neighbours less of the target's signal, so the
+errors widen: at the start (`d` = 1.65) the mean |error| is 29.7° at `kappa` = 2.86 and 49.8° at `kappa` = 8. In between
+the effect changes sign; at `d` = 4 the mean |error| is 3.2° at `kappa` = 2.86, 1.9° at 8 and 8.0° at 30.
 
 ## Across task settings
 
 The Across n_options panel shows the share of responses within ±20° of the target on wheels of 12, 36, 72, 180 and 360
 options, with `d`, the shape and `kappa` held fixed and the similarity rebuilt for each wheel
-(`tcc_similarity(..., n_options = n)`). Each option draws its own noise, so the more options lie near the target,
-the more often one of them wins: at the start the share is 0.49 on 12 options and 0.69 on 360. An option counts
-when its centre lies within ±20°, so on 12 options (30° apart) only the target's own option does. The model has no
+(`tcc_similarity(..., n_options = n)`). Each option draws its own noise, and an option near the target has a raised
+mean signal, so a finer wheel puts more options near the target and the winner is more often one of them. At the
+start the share is 0.55 on 36 options, 0.58 on 72, 0.64 on 180 and 0.69 on 360. The window counts an option when its
+centre lies within ±20°, so it covers ±25° on 36 options and ±20.5° on 360. That favours the coarser wheel, so the rise
+is not an effect of counting. On 12 options (30° apart) the window holds only the target's own option, an arc of ±15°,
+so the 12-option bar (0.49) is lower partly for that reason. The model has no
 continuous limit, which is why `n_options` has to be the number of options the participant could choose from, and
 why values of `d` fitted on different wheels are not comparable.
 
