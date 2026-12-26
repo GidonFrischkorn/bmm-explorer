@@ -1,6 +1,6 @@
 // Page script for models/mixture2p.qmd: mixture2p(), the Zhang and Luck (2008) two-parameter mixture.
 import { dmixture2p } from "../models/circular.js";
-import { fastLogd, circmixSlots } from "../models/circmix.js";
+import { fastLogd, symmetricLogd, circmixSlots, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { integrateExp } from "../lib/math.js";
 import { linePlot } from "../lib/plot.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
@@ -36,7 +36,7 @@ const version = () => $("mix2-version").value, vpOn = () => $("mix2-vp").checked
 // The arguments of dmixture2p() at these values: simple takes p_mem, the capacity versions K and set_size; tau 0 is
 // constant precision.
 const args = (p, v = version(), n = p.set_size) => ({
-  kappa: p.kappa, tau: vpOn() ? p.tau : 0, version: v, ...(v === "simple" ? { p_mem: p.p_mem } : { K: p.K, set_size: n })
+  kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, version: v, ...(v === "simple" ? { p_mem: p.p_mem } : { K: p.K, set_size: n })
 });
 // The weight of memory: p_mem, min(1, K / set_size) for slot, and for slot averaging the probability that the item holds
 // at least one slot (an item without a slot is guessed).
@@ -47,7 +47,7 @@ function pMem(p, v = version(), n = p.set_size) {
   return slots >= 1 ? 1 : extra;
 }
 // Under variable precision the curve is evaluated at every second point and interpolated (js/models/circmix.js).
-const logdOf = q => { const f = x => dmixture2p(x, args(q)); return vpOn() && q.tau > 0 ? fastLogd(f) : f; };
+const logdOf = q => { const f = (x, nodes = PAGE_NODES) => dmixture2p(x, { ...args(q), vp_nodes: nodes }); return vpOn() && q.tau > 0 ? fastLogd(symmetricLogd(f)) : f; };
 const floor = p => (1 - pMem(p)) / (2 * Math.PI);
 const within = (p, v = version(), n = p.set_size) => integrateExp(x => dmixture2p(x, args(p, v, n)), -WINDOW, WINDOW, vpOn() ? 20 : 160);
 const inf = v => (v === Infinity ? "Inf" : v === -Infinity ? "-Inf" : v.toFixed(2));
@@ -189,3 +189,8 @@ setParams(pairs, START);
 draw();
 initInfo();
 initA11y();
+// The across plot is drawn only for the capacity versions, but an entry the page cannot draw (a K out of range) leaves
+// it as it is, so it carries its name and a summary from the start.
+describePlot($("mix2-across-plot"), "Weight of memory and share of responses within 20 degrees of the target against set size, for the capacity versions; not drawn until a valid K is set.");
+// the tables the first variable-precision redraw would build (a few ms), built here instead
+warmCircmix();

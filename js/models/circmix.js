@@ -107,15 +107,22 @@ export function circmixLogI0Scaled(k) {
 // evaluates it at 81 nodes for every component of every response, which the series cannot afford at the redraw budget.
 const I0_H = 0.005, I0_N = 20001;
 let i0Table = null;
+// the Hermite cubic of each interval as a polynomial in s = (k - k_i) / h: coefficients c0 to c3 in one array
+function buildI0Table() {
+  const c = new Float64Array(4 * (I0_N - 1));
+  let f0 = circmixLogI0Scaled(0), d0 = 0;
+  for (let i = 0; i < I0_N - 1; i++) {
+    const k1 = (i + 1) * I0_H, f1 = circmixLogI0Scaled(k1), d1 = circmixA(k1) - 1, m0 = I0_H * d0, m1 = I0_H * d1;
+    c[4 * i] = f0; c[4 * i + 1] = m0; c[4 * i + 2] = -3 * f0 + 3 * f1 - 2 * m0 - m1; c[4 * i + 3] = 2 * f0 - 2 * f1 + m0 + m1;
+    f0 = f1; d0 = d1;
+  }
+  return c;
+}
 function logI0Fast(k) {
   if (k >= (I0_N - 1) * I0_H) return circmixLogI0Scaled(k);
-  if (i0Table === null) {
-    const f = new Float64Array(I0_N), d = new Float64Array(I0_N);
-    for (let i = 0; i < I0_N; i++) { const kk = i * I0_H; f[i] = circmixLogI0Scaled(kk); d[i] = (kk === 0 ? 0 : circmixA(kk)) - 1; }
-    i0Table = { f, d };
-  }
-  const pos = k / I0_H, i = Math.floor(pos), s = pos - i, s2 = s * s, s3 = s2 * s, { f, d } = i0Table;
-  return (2 * s3 - 3 * s2 + 1) * f[i] + (-2 * s3 + 3 * s2) * f[i + 1] + I0_H * ((s3 - 2 * s2 + s) * d[i] + (s3 - s2) * d[i + 1]);
+  i0Table ??= buildI0Table();
+  const pos = k / I0_H, i = Math.floor(pos), s = pos - i, j = 4 * i;
+  return i0Table[j] + s * (i0Table[j + 1] + s * (i0Table[j + 2] + s * i0Table[j + 3]));
 }
 
 // Fisher information of a von Mises about its location
@@ -143,8 +150,14 @@ function invertJ(logJ, tol = 1e-13, maxit = 40) {
 // interpolation needs. Built on first use (a few ms).
 export function buildKappaTable(n = 2001, logJmin = Math.log(1e-5), logJmax = Math.log(1e5)) {
   const logJ = Array.from({ length: n }, (_, i) => logJmin + (logJmax - logJmin) * i / (n - 1));
-  const logkappa = invertJ(logJ);
-  return { logkappa, dlogkappa: logkappa.map(u => dlogkappaDlogJ(Math.exp(u))), logJmin, dlogJ: (logJmax - logJmin) / (n - 1) };
+  const logkappa = invertJ(logJ), dlogkappa = logkappa.map(u => dlogkappaDlogJ(Math.exp(u))), dlogJ = (logJmax - logJmin) / (n - 1);
+  // the Hermite cubic of each interval as a polynomial in s, for the redraw's inner loop
+  const coef = new Float64Array(4 * (n - 1));
+  for (let i = 0; i < n - 1; i++) {
+    const y0 = logkappa[i], y1 = logkappa[i + 1], m0 = dlogJ * dlogkappa[i], m1 = dlogJ * dlogkappa[i + 1];
+    coef[4 * i] = y0; coef[4 * i + 1] = m0; coef[4 * i + 2] = -3 * y0 + 3 * y1 - 2 * m0 - m1; coef[4 * i + 3] = 2 * y0 - 2 * y1 + m0 + m1;
+  }
+  return { logkappa, dlogkappa, coef, logJmin, dlogJ };
 }
 let cachedTable = null;
 export const kappaTable = () => (cachedTable ??= buildKappaTable());
@@ -156,11 +169,8 @@ function kappaOfLog(t, J, tab) {
   const n = tab.logkappa.length;
   if (t <= tab.logJmin) { J ??= Math.exp(t); return Math.sqrt(2 * J) * (1 + J / 8); }
   if (!(t < tab.logJmin + (n - 1) * tab.dlogJ)) return (J ?? Math.exp(t)) + 0.5;
-  const pos = (t - tab.logJmin) / tab.dlogJ, i = Math.floor(pos), s = pos - i, s2 = s * s, s3 = s2 * s;
-  return Math.exp(
-    (2 * s3 - 3 * s2 + 1) * tab.logkappa[i] + (-2 * s3 + 3 * s2) * tab.logkappa[i + 1] +
-    tab.dlogJ * ((s3 - 2 * s2 + s) * tab.dlogkappa[i] + (s3 - s2) * tab.dlogkappa[i + 1])
-  );
+  const pos = (t - tab.logJmin) / tab.dlogJ, i = Math.floor(pos), s = pos - i, c = tab.coef, j = 4 * i;
+  return Math.exp(c[j] + s * (c[j + 1] + s * (c[j + 2] + s * c[j + 3])));
 }
 
 // ---- constant precision ---------------------------------------------------------------------------------------------
@@ -193,7 +203,7 @@ function vpLogIntegrand(t, cosd, g, tab) {
 
 // first and second derivative of the log integrand in t
 function vpSlopes(t, cosd, shape, tau, tab) {
-  const J = Math.exp(t), kappa = circmixKappa(J, tab), A = circmixA(kappa);
+  const J = Math.exp(t), kappa = circmixKappa(J, tab), A = J / kappa;
   let oneMinus = 1 - A, curvature = (1 - A / kappa - A * A) / (oneMinus * oneMinus);
   if (kappa > 1e3) {
     const u = 1 / kappa;
@@ -207,12 +217,23 @@ function vpSlopes(t, cosd, shape, tau, tab) {
   };
 }
 
+// log of the sum of exp(terms), a loop in place of math.js's spread and reduce (the integrals' inner step)
+function lseLoop(v) {
+  let m = -Infinity;
+  for (let i = 0; i < v.length; i++) if (v[i] > m) m = v[i];
+  if (m === -Infinity) return -Infinity;
+  let sum = 0;
+  for (let i = 0; i < v.length; i++) sum += Math.exp(v[i] - m);
+  return m + Math.log(sum);
+}
+
 // Composite Simpson weights on the log scale: 1, 4, 2, 4, ..., 4, 1
 const simpsonCache = new Map();
 const simpsonLog = nodes => {
   if (!simpsonCache.has(nodes)) simpsonCache.set(nodes, Array.from({ length: nodes }, (_, j) => Math.log(j === 0 || j === nodes - 1 ? 1 : j % 2 ? 4 : 2)));
   return simpsonCache.get(nodes);
 };
+
 
 // Mode scheme (gamma shape from 2): a grid of -12 to +6 curvature scales around the mode of the integrand.
 function vpComponentMode(cosd, shape, tau, nodes, tab) {
@@ -224,9 +245,9 @@ function vpComponentMode(cosd, shape, tau, nodes, tab) {
   }
   const { d2 } = vpSlopes(t, cosd, shape, tau, tab);
   const scale = Math.max(1 / Math.sqrt(d2 < 0 ? -d2 : Infinity), Math.sqrt(trigamma(shape)));
-  const w = simpsonLog(nodes), terms = new Array(nodes), g = gammaTerms(shape, tau);
+  const w = simpsonLog(nodes), terms = new Float64Array(nodes), g = gammaTerms(shape, tau);
   for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(t + scale * (-12 + 18 * j / (nodes - 1)), cosd, g, tab) + w[j];
-  return logSumExp(terms) + Math.log(6 * scale / (nodes - 1));
+  return lseLoop(terms) + Math.log(6 * scale / (nodes - 1));
 }
 
 // Tail scheme (gamma shape below 2): the part below J0 = 1e-4 in closed form, a grid over [J0, J_hi] above.
@@ -237,9 +258,9 @@ function vpComponentTail(cosd, shape, tau, nodes, tab) {
     (cosd * cosd - 0.5) * shape * tau * pgamma(z, shape + 1);
   const lo = Math.log(J0);
   const hi = Math.max(Math.min(Math.log(tau) + Math.log(Math.max(shape * (1 - 1 / (9 * shape) + 8.5 / (3 * Math.sqrt(shape))) ** 3, 40)), 709), lo + 1);
-  const step = (hi - lo) / (nodes - 1), w = simpsonLog(nodes), terms = new Array(nodes), g = gammaTerms(shape, tau);
+  const step = (hi - lo) / (nodes - 1), w = simpsonLog(nodes), terms = new Float64Array(nodes), g = gammaTerms(shape, tau);
   for (let j = 0; j < nodes; j++) terms[j] = vpLogIntegrand(lo + step * j, cosd, g, tab) + w[j];
-  return logSumExp([logSumExp(terms) + Math.log(step / 3), Math.log(tail) - LOG2PI]);
+  return logSumExp([lseLoop(terms) + Math.log(step / 3), Math.log(tail) - LOG2PI]);
 }
 
 // log of the integral over J of one von Mises component with cos(y - mu) = cosd, density 1 / (2 pi) included
@@ -317,11 +338,11 @@ export function immLogWeights({ dist, c, a, b, s }) {
 // log density is a cosine). Held to the exact density by tests/lib/interpolated-logd.test.mjs.
 const lagrange4 = (t, a, b, c, d) =>
   -t * (t - 1) * (t - 2) / 6 * a + (t + 1) * (t - 1) * (t - 2) / 2 * b - (t + 1) * t * (t - 2) / 2 * c + (t + 1) * t * (t - 1) / 6 * d;
-export function interpolatedLogd(logd, stride) {
+export function interpolatedLogd(logd, stride, nodes) {
   return xs => {
     const n = xs.length - 1;
     if (stride <= 1 || n % stride !== 0) return logd(xs);
-    const m = n / stride, coarse = logd(xs.filter((_, i) => i % stride === 0)), out = new Array(xs.length);
+    const m = n / stride, coarse = logd(xs.filter((_, i) => i % stride === 0), nodes), out = new Array(xs.length);
     for (let k = 0; k < m; k++) {
       const c0 = coarse[(k - 1 + m) % m], c1 = coarse[k], c2 = coarse[k + 1], c3 = coarse[(k + 2) % m];
       const smooth = [c0, c1, c2, c3].every(Number.isFinite);
@@ -333,5 +354,35 @@ export function interpolatedLogd(logd, stride) {
 }
 // The pages' two grids: the 361 points of the density plot (every second point is evaluated) and the 4097 of the
 // simulation (every sixteenth), both periodic on [-pi, pi]; other point sets, such as the window of the share within +-20 degrees, are exact.
-export const PLOT_STRIDE = { 361: 2, 4097: 16 };
-export const fastLogd = logd => xs => (PLOT_STRIDE[xs.length] ? interpolatedLogd(logd, PLOT_STRIDE[xs.length])(xs) : logd(xs));
+export const PLOT_STRIDE = { 361: 2, 4097: 32 };
+// The simulation's grid only draws samples, which a density within 0.5% of the peak serves, so it takes 31 integration nodes.
+export const PLOT_NODES = { 361: 41, 4097: 31 };
+export const fastLogd = logd => xs => (PLOT_STRIDE[xs.length] ? interpolatedLogd(logd, PLOT_STRIDE[xs.length], PLOT_NODES[xs.length])(xs) : logd(xs));
+
+// The pages integrate over J on 41 nodes instead of bmm's 81: the curves differ by at most 1.1e-4 of the peak
+// (kappa 0.37 to 148, tau 0.05 to 20), under a hundredth of a pixel, at half the cost. The code a page prints and the
+// parity tests use bmm's 81.
+export const PAGE_NODES = 41;
+
+// A density that is even in x (the target alone, centred on 0) needs only |x|.
+export const symmetricLogd = logd => (xs, nodes) => {
+  const key = x => Math.abs(x).toFixed(10), slot = new Map(), u = [];
+  for (const x of xs) if (!slot.has(key(x))) { slot.set(key(x), u.length); u.push(Math.abs(x)); }
+  const v = logd(u, nodes);
+  return xs.map(x => v[slot.get(key(x))]);
+};
+
+// Builds the tables the first variable-precision redraw would otherwise build (the kappa table, the Bessel table, the
+// Simpson weights) and runs the integrand once so that it is compiled. Pages call it when the browser is idle.
+export function warmCircmix() {
+  kappaTable();
+  logI0Fast(1);
+  for (const n of [81, PAGE_NODES]) simpsonLog(n);
+  // a few hundred integrals of both schemes (mode and tail), so that the engine has compiled them before a redraw needs them
+  const lw = [Math.log(0.5), Math.log(0.3)], lg = Math.log(0.2);
+  for (const tau of [0.1, 0.5, 2, 10]) for (const kappa of [1, 6, 40]) for (let i = 0; i <= 12; i++) {
+    const c = Math.cos(Math.PI * i / 12);
+    circmixVpLd([c, -c], lw, lg, kappa, tau, PAGE_NODES);
+    if (i % 4 === 0) circmixSlotAveragingLd([c, -c], [0, 0], 2.5, 4, kappa, tau, PAGE_NODES);
+  }
+}

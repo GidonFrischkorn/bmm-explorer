@@ -1,6 +1,6 @@
 // Page script for models/mixture3p.qmd: mixture3p(), the Bays et al. (2009) three-parameter mixture.
 import { dmixture3p } from "../models/circular.js";
-import { fastLogd, circmixSlots, circmixVpLd, circmixSlotAveragingLd } from "../models/circmix.js";
+import { fastLogd, symmetricLogd, circmixSlots, circmixVpLd, circmixSlotAveragingLd, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { dvonmises } from "../lib/math.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { linePlot, el } from "../lib/plot.js";
@@ -103,11 +103,11 @@ const wheel = colourWheel($("mix3-wheel"), (i, mu) => {
 
 // The model's arguments at these values and item locations. The capacity versions read the set size from the length of mu.
 const args = (mu, p, v = version()) => ({
-  mu, kappa: p.kappa, tau: vpOn() ? p.tau : 0, version: v, ...(v === "simple" ? { p_mem: p.p_mem, p_nt: p.p_nt } : { K: p.K, ptarget: p.ptarget })
+  mu, kappa: p.kappa, tau: vpOn() ? p.tau : 0, vp_nodes: PAGE_NODES, version: v, ...(v === "simple" ? { p_mem: p.p_mem, p_nt: p.p_nt } : { K: p.K, ptarget: p.ptarget })
 });
 const constant = () => !capacity() && !vpOn();
 // Under variable precision the curve is evaluated at every second point and interpolated (js/models/circmix.js).
-const logdOf = (mu, p) => { const f = x => dmixture3p(x, args(mu, p)); return vpOn() && p.tau > 0 ? fastLogd(f) : f; };
+const logdOf = (mu, p) => { const f = (x, nodes = PAGE_NODES) => dmixture3p(x, { ...args(mu, p), vp_nodes: nodes }); return vpOn() && p.tau > 0 ? fastLogd(f) : f; };
 
 // The components on CIRC_X, stacked in this order: guessing floor, non-targets, target. At constant precision with the
 // simple version they are von Mises densities. Otherwise the target's part comes from a model with the target alone and
@@ -123,10 +123,10 @@ function components(mu, p, now, n = mu.length) {
   }
   const M = e.p_mem + e.p_nt, tau = vpOn() ? p.tau : 0;
   const one = x => (version() === "slot_averaging"
-    ? circmixSlotAveragingLd([Math.cos(x)], [0], p.K, n, p.kappa, tau)
-    : circmixVpLd([Math.cos(x)], [Math.log(M)], Math.log1p(-M), p.kappa, tau));
+    ? circmixSlotAveragingLd([Math.cos(x)], [0], p.K, n, p.kappa, tau, PAGE_NODES)
+    : circmixVpLd([Math.cos(x)], [Math.log(M)], Math.log1p(-M), p.kappa, tau, PAGE_NODES));
   const total = now;
-  const oneComp = M > 0 ? (tau > 0 ? fastLogd(xs => xs.map(one)) : xs => xs.map(one))(CIRC_X).map(Math.exp) : CIRC_X.map(() => 0);
+  const oneComp = M > 0 ? (tau > 0 ? fastLogd(symmetricLogd(xs => xs.map(one))) : xs => xs.map(one))(CIRC_X).map(Math.exp) : CIRC_X.map(() => 0);
   const base = CIRC_X.map(() => floor);
   const top1 = total.map((t, i) => Math.max(base[i], t - (M > 0 ? e.p_mem / M * (oneComp[i] - (1 - M) / TAU) : 0)));
   return { base, top1, top2: total };
@@ -278,3 +278,5 @@ setParams(pairs, { ...START, set_size: START_N });
 draw();
 initInfo();
 initA11y();
+// the tables the first variable-precision redraw would build (a few ms), built here instead
+warmCircmix();
