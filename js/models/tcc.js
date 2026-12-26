@@ -68,23 +68,30 @@ export const tccBinUnits = (steps, nOptions = 360) => {
 // the window [lo, top + 8] of a 120-node Gauss-Legendre rule (nodes mapped as bmm does).
 export function tccLogpByDistance(d, similarity) {
   const nDist = similarity.length, last = nDist - 1;
-  const means = similarity.map(f => d * f);
-  const top = Math.max(...means), bottom = Math.min(...means);
+  const means = Float64Array.from(similarity, f => d * f);
+  let top = -Infinity, bottom = Infinity;
+  for (const m of means) { if (m > top) top = m; if (m < bottom) bottom = m; }
   const half = (top + 8 - Math.min(top - 8, (bottom + top) / 2 - 6)) / 2;
-  const { nodes, weights } = tccRule();
-  const out = new Array(nDist).fill(-Infinity);
-  const terms = Array.from({ length: nDist }, () => new Array(nodes.length));
-  nodes.forEach((u, j) => {
-    const x = top + 8 - half + half * u;
-    const lw = Math.log(half * weights[j]);
-    const z = means.map(mu => x - mu), lphi = z.map(logPnorm);
+  const { nodes, weights } = tccRule(), J = nodes.length;
+  // terms[i * J + j]: the log integrand of class i at node j; z and log Phi(z) are reused between the two passes
+  const terms = new Float64Array(nDist * J), z = new Float64Array(nDist), lphi = new Float64Array(nDist);
+  for (let j = 0; j < J; j++) {
+    const x = top + 8 - half + half * nodes[j], lw = Math.log(half * weights[j]);
     let logG = 0;
-    for (let i = 0; i < nDist; i++) logG += (i === 0 || i === last ? 1 : 2) * lphi[i];
-    for (let i = 0; i < nDist; i++) terms[i][j] = lw + logG - LN_SQRT_2PI - 0.5 * z[i] * z[i] - lphi[i];
-  });
+    for (let i = 0; i < nDist; i++) {
+      z[i] = x - means[i]; lphi[i] = logPnorm(z[i]);
+      logG += (i === 0 || i === last ? 1 : 2) * lphi[i];
+    }
+    for (let i = 0; i < nDist; i++) terms[i * J + j] = lw + logG - LN_SQRT_2PI - 0.5 * z[i] * z[i] - lphi[i];
+  }
+  const out = new Array(nDist);
   for (let i = 0; i < nDist; i++) {
-    const t = terms[i], m = Math.max(...t);
-    out[i] = m === -Infinity ? -Infinity : m + Math.log(t.reduce((s, v) => s + Math.exp(v - m), 0));
+    let m = -Infinity;
+    for (let j = 0; j < J; j++) if (terms[i * J + j] > m) m = terms[i * J + j];
+    if (m === -Infinity) { out[i] = -Infinity; continue; }
+    let sum = 0;
+    for (let j = 0; j < J; j++) sum += Math.exp(terms[i * J + j] - m);
+    out[i] = m + Math.log(sum);
   }
   return out;
 }

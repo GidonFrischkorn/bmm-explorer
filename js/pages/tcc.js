@@ -89,6 +89,7 @@ function simBars(offsets, n) {
   return count.map((k, i) => k / offsets.length / options[i]);
 }
 
+let wheelDrawn = null;
 const densityAxis = autoAxis(draw), sim = simControls("tcc", draw);
 function drawDensity(p, n, lp, lp0) {
   let bars;
@@ -130,7 +131,13 @@ function draw() {
     (p.d > 30 ? "d is above bmm's default d_max = 30: tcc() needs a larger d_max to fit it (see In bmm)." : "d and kappa: the sliders move in log units.");
   if (bad.length) return;
   const lp = logp(p.d, p.shape, p.kappa, n), lp0 = logp(START.d, START.shape, START.kappa, n);
-  drawWheel(p.shape, p.kappa, n);
+  // The wheel depends on the similarity and the number of options alone: a drag of d leaves it, summary included, as it is.
+  const wheelKey = `${p.shape}|${p.kappa}|${n}`;
+  if (wheelKey !== wheelDrawn) {
+    drawWheel(p.shape, p.kappa, n);
+    describePlot($("tcc-wheel"), tccSummaries({ q: { d: p.d, kappa: p.kappa, shape: p.shape, n }, target: 0, within: 0, deg: WINDOW, ns: NS, across: [0, 0] })["tcc-wheel"]);
+    wheelDrawn = wheelKey;
+  }
   drawDensity(p, n, lp, lp0);
   const across = drawAcross(p, n), e = tccStats(lp, n);
   $("tcc-readout").textContent = `Now: the target's own option ${fmt(Math.exp(lp[0]), 3)}, ${fmt(e.within)} of responses within ±${WINDOW}° of the target ` +
@@ -138,7 +145,7 @@ function draw() {
     `At d ${p.d} and this similarity, ${NS.map((m, i) => `${m} options: ${fmt(across.now[i])}`).join(", ")}.`;
   $("tcc-code").textContent = tccCode({ d: p.d, kappa: p.kappa, shape: p.shape, n_options: n }, sim.on ? { n: sim.n } : null, WINDOW);
   for (const [id, text] of Object.entries(tccSummaries({ q: { d: p.d, kappa: p.kappa, shape: p.shape, n }, target: Math.exp(lp[0]),
-    within: e.within, deg: WINDOW, ns: NS, across: across.now }))) describePlot($(id), text);
+    within: e.within, deg: WINDOW, ns: NS, across: across.now }))) if (id !== "tcc-wheel") describePlot($(id), text);
   $("tcc-widget").dataset.redrawMs = (performance.now() - t0).toFixed(2);
 }
 
@@ -156,6 +163,8 @@ for (const r of document.querySelectorAll('input[name="tcc-shape"]')) r.addEvent
 pairs.d.setBounds({ min: D[0] - 3 * D[1], max: D[0] + 3 * D[1], step: 0.05, scale: LOG });
 pairs.kappa.setBounds({ min: KAPPA.min, max: KAPPA.max, step: 0.05, scale: LOG });
 setParams(pairs, START);
+// The starting curves of every wheel are computed once at load (and cached), so the first redraw and the dashed curves cost nothing.
+for (const n of NS) logp(START.d, START.shape, START.kappa, n);
 draw();
 initInfo();
 initA11y();
