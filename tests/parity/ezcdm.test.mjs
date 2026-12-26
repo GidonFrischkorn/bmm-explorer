@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { loadFixtureSince, assertClose, closeError } from "./helpers.mjs";
-import { besselI01Scaled } from "../../js/lib/math.js";
+import { besselI01Scaled, logI0 } from "../../js/lib/math.js";
 import { ezcdmMoments, ezcdmAngleMoments, dezcdm } from "../../js/models/ezcdm.js";
 
 // ezcdm.json is written by bmm 1.5.0 and later (dezcdm()); for an older bmm the fixture tests are skipped, for a
@@ -73,3 +73,20 @@ if (!fx) {
     });
   }
 }
+
+// The variances behind the page's mean-cosine band, independent of any bmm function: Var cos and Var sin of one von Mises
+// angle by Simpson's rule over the circle (smooth and periodic, so 4000 steps are exact to rounding), divided by n.
+test("ezcdmAngleMoments: varCos and varSin match quadrature of the von Mises density", () => {
+  const N = 4000, h = 2 * Math.PI / N, w = i => (i === 0 || i === N ? 1 : i % 2 ? 4 : 2) * h / 3;
+  for (const [drift, bound] of [[0.01, 1], [0.5, 1], [1.65, 1.65], [3, 3.3], [10, 5]]) {
+    const k = drift * bound, E = f => Array.from({ length: N + 1 }, (_, i) => {
+      const x = -Math.PI + i * h;
+      return w(i) * f(x) * Math.exp(k * Math.cos(x) - Math.log(2 * Math.PI) - logI0(k));
+    }).reduce((a, b) => a + b, 0);
+    const Ec = E(Math.cos), varCos = E(x => Math.cos(x) ** 2) - Ec * Ec, varSin = E(x => Math.sin(x) ** 2);
+    for (const n of [1, 7]) {
+      const m = ezcdmAngleMoments({ drift, bound }, n);
+      assert.ok(Math.abs(m.varCos - varCos / n) <= 1e-9 && Math.abs(m.varSin - varSin / n) <= 1e-9, `kappa ${k}, n ${n}: ${m.varCos}, ${m.varSin} vs ${varCos / n}, ${varSin / n}`);
+    }
+  }
+});

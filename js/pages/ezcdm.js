@@ -188,7 +188,7 @@ model <- ezcdm(mean_angle = "mean_angle", var_angle = "var_angle", mean_rt = "me
 # the four statistics of one cell from trial-level data (angle in radians, rt in seconds; target optional)
 stats <- ezcdm_summary_stats(angle = my_trials$angle, rt = my_trials$rt, target = my_trials$target, radians = TRUE, method = "simple")
 
-# log likelihood of one cell's summary statistics; here the values the parameters predict for ${n} trials
+# log likelihood of one cell's summary statistics; here the predicted values (var_angle: 1 - R) for ${n} trials
 dezcdm(mean_angle = ${obs.mean_angle}, var_angle = ${obs.var_angle}, mean_rt = ${obs.mean_rt}, var_rt = ${obs.var_rt}, n_trials = ${n},
        drift = ${pr.drift}, bound = ${pr.bound}, ndt = ${pr.ndt}${da}, log = TRUE)
 # ${ll.toFixed(4)}

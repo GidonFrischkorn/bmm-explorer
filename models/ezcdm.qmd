@@ -34,7 +34,7 @@ toc: false
     <div class="ex-panel-title">Parameters</div>
     <div class="ex-controls">
       <div class="ex-label"><label for="ezcdm-drift">drift, length of the drift vector</label><button type="button" class="ex-info" aria-controls="ezcdm-drift-info">i</button></div>
-      <div class="ex-info-pop" id="ezcdm-drift-info" hidden>Rate of evidence accumulation, the length of the drift vector in the units of the noise (fixed at 1). Together with <code>bound</code> it sets the concentration <code>kappa</code> = <code>bound</code> × <code>drift</code> of the response angles, and it speeds the responses up. At the start, <code>drift</code> = 1.65 gives <code>kappa</code> = 2.72 and a mean response time of 1.01 s; <code>drift</code> = 3.3 gives <code>kappa</code> = 5.4 and 0.67 s.</div>
+      <div class="ex-info-pop" id="ezcdm-drift-info" hidden>Rate of evidence accumulation, the length of the drift vector, in evidence units per second (the noise is fixed at 1). Together with <code>bound</code> it sets the concentration <code>kappa</code> = <code>bound</code> × <code>drift</code> of the response angles, and it speeds the responses up. At the start, <code>drift</code> = 1.65 gives <code>kappa</code> = 2.72 and a mean response time of 1.01 s; <code>drift</code> = 3.3 gives <code>kappa</code> = 5.4 and 0.67 s.</div>
       <input type="range" id="ezcdm-drift">
       <input type="number" id="ezcdm-drift-num" aria-label="drift">
       <div class="ex-label"><label for="ezcdm-bound">bound, radius of the boundary</label><button type="button" class="ex-info" aria-controls="ezcdm-bound-info">i</button></div>
@@ -79,7 +79,7 @@ the circular diffusion model of continuous report ([Smith, 2016](https://doi.org
 summary statistics instead of single trials. Evidence is a point in a plane. It starts at the centre of a disk and
 drifts with noise, with a drift vector of length `drift` in the direction `driftangle`; the response is made when it
 first reaches the circle of radius `bound`, and the angle at which it reaches the circle is the response angle. The
-response time adds the non-decision time `ndt`, in seconds. `drift` and `bound` are in units of the noise, which the model fixes at 1. The model has no
+response time adds the non-decision time `ndt`, in seconds. `bound` is in evidence units, the units of the noise (which the model fixes at 1), and `drift` in evidence units per second. The model has no
 variability of the parameters across trials.
 
 Two results make it closed-form. The response angle is independent of the decision time and follows a von Mises
@@ -93,9 +93,12 @@ $$
 \text{var\_rt} = \left(\frac{a}{v}\right)^2 \left(R^2 - 1 + \frac{2R}{\kappa}\right).
 $$
 
-These are the values the observed statistics centre on, and approach as `n_trials` grows (the page's *Across
-trial counts* panel shows the spread). The two versions are as in `ezdm()`: `3par` fixes `driftangle` at 0, so responses centre on the target; `4par`
-estimates it.
+Averaged over many cells, `mean_rt`, `var_rt` and the mean cosine of the angles (the panel below) equal these values
+at every `n_trials`, and `mean_angle` is centred on `driftangle`. `var_angle` does not: the sample resultant length
+is biased upward at few trials, so the average of the observed `var_angle` lies below 1 − R (at κ = 2.72 and
+3 trials, 0.15 against 0.21) and approaches it as `n_trials` grows. The *Across trial counts* panel draws the mean
+cosine, which is unbiased, for that reason. The two versions differ in `driftangle`: `3par` fixes it at 0, so responses
+centre on the target; `4par` estimates it.
 
 ## The task
 
@@ -108,7 +111,7 @@ seconds. [`ezcdm_summary_stats()`](https://venpopov.com/bmm/articles/bmm_ezcdm.h
 data. The task panel draws the disk of the parameters: the start at the centre, the bound as a circle, the drift as a
 vector, and the target direction as the dotted line. It is a picture of the parameters, with the bound and the drift
 on one length scale. The explorer shows what bmm's likelihood uses, the four summary statistics; bmm has no
-trial-level density or sampler for this model, so the page draws no trials or paths on the disk.
+trial-level model of the response times for this model, so the page draws no trials or paths on the disk.
 
 ## Explore
 
@@ -134,7 +137,7 @@ themselves data, and `dezcdm()` scores them against how much they would vary fro
 to the next. The angle term is the von Mises log-likelihood of the `n_trials` angles, written through the two
 statistics that are sufficient for them, the mean cosine and the mean sine of the angles; it is a likelihood at
 those statistics and not a density of `mean_angle` and `var_angle`, so it compares fits to the same data and not
-models of different data. The observed variance of the response times follows a gamma distribution with mean `var_rt`,
+models of different data. The observed variance of the response times follows a gamma distribution whose mean is the predicted variance of the response times,
 matched to the exact mean and variance of a sample variance of `n_trials` decision times, which involves the
 fourth cumulant of the decision time. The observed mean, given the observed variance, follows a normal
 distribution, whose mean shifts with the variance through the third cumulant. The panel *Across trial counts* shows
