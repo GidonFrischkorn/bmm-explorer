@@ -169,11 +169,13 @@ function drawCode(P, v, thr, levels, shown) {
   const guessArg = t === "yesno" ? "" : t === "2afc" ? ", guess = 0.5" : `, guess = 1 / ${m}`;
   const resp = t === "yesno" ? "n_yes" : "n_correct";
   const lg = logX();
+  // a rate of 0 has no logit: bmm takes it fixed in the call, as `lapse = 0`, and does not estimate it
+  const rateOnLogit = (name, v) => (v === 0 ? `${name} = 0 (no logit: pass ${name} = 0 in the call to fix it)` : `qlogis(${name}) = ${plain3(Math.log(v / (1 - v)))}`);
   const lines = [lg ? `log(midpoint) = ${plain3(Math.log(pr.midpoint))}` : `midpoint = ${plain3(pr.midpoint)}`, `log(width) = ${plain3(Math.log(pr.width))}`,
-    `qlogis(lapse) = ${plain3(Math.log(pr.lapse / (1 - pr.lapse)))}`, ...(t === "yesno" ? [`qlogis(guess) = ${plain3(Math.log(pr.guess / (1 - pr.guess)))}`] : [])];
+    rateOnLogit("lapse", pr.lapse), ...(t === "yesno" ? [rateOnLogit("guess", pr.guess)] : [])];
   const levelsR = levels.map(x => rValue(x)).join(", ");
   $("psy-code").textContent =
-`library(bmm)
+`library(bmm)   # psychometric_function() is available from bmm 1.5.0
 model <- psychometric_function(response = "${resp}", intensity = "intensity", n_trials = "n_trials", sigmoid = "${s}"${guessArg})
 
 # log likelihood of ${k} positive responses in ${N} trials at intensity ${x0}, the predicted count (${N} x psi, rounded)

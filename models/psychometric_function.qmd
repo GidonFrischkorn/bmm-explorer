@@ -16,7 +16,7 @@ toc: false
         <div class="ex-label psy-p-row"><label for="psy-p">Threshold at P =</label>
           <input type="number" id="psy-p" min="0.01" max="0.99" step="0.01" value="0.75" aria-label="Target P of the threshold">
           <button type="button" class="ex-info" aria-controls="psy-p-info">i</button></div>
-        <div class="ex-info-pop" id="psy-p-info" hidden>The performance level of the threshold: the intensity at which the probability of a positive response reaches this value, and the slope of the curve there. It is not the <code>midpoint</code> parameter, which is where the sigmoid F, not the response probability, is 0.5. It starts at 0.75 in forced choice, because in 2AFC without lapses F = 0.5 gives 0.75, and at 0.5 in yes/no. The curve only reaches values between its two asymptotes: with the default settings, typing 0.98 gives "undefined", because the upper asymptote is 0.976, as in bmm.</div>
+        <div class="ex-info-pop" id="psy-p-info" hidden>The performance level of the threshold: the intensity at which the probability of a positive response reaches this value, and the slope of the curve there. It is not the <code>midpoint</code> parameter, which is where the sigmoid F, not the response probability, is 0.5. It starts at 0.75 in forced choice, the usual target, which is exactly where F = 0.5 in 2AFC without lapses, and at 0.5 in yes/no. The curve only reaches values between its two asymptotes: with the default settings, typing 0.98 gives "undefined", because the upper asymptote is 0.976, as in bmm.</div>
         <div class="ex-hint" id="psy-p-hint"></div>
         <div class="ex-readout" id="psy-readout"></div>
       </div>
@@ -62,7 +62,7 @@ toc: false
     <div class="ex-info-pop" id="psy-sigmoid-info" hidden>The shape F of the rise, seven choices. <code>normal</code>, <code>logistic</code>, <code>gumbel_min</code> and <code>gumbel_max</code> apply F to the intensity itself. <code>weibull</code>, <code>lognormal</code> and <code>loglogistic</code> apply the F of <code>gumbel_min</code>, <code>normal</code> and <code>logistic</code> to the logarithm of the intensity instead: they need positive intensities, the axis is logarithmic, and they are separate choices, not copies of the first three. Midpoint and width keep their meaning in all seven. At the start, intensity 0.25 gives P = 0.52 under <code>normal</code>, 0.54 under <code>gumbel_min</code> and 0.50 under <code>gumbel_max</code>. Changing between the linear and the log-scale sigmoids resets midpoint and width: their ranges and the axis differ.</div>
     <div class="ex-controls">
       <div class="ex-label"><label for="psy-midpoint">midpoint, F = 0.5</label><button type="button" class="ex-info" aria-controls="psy-midpoint-info">i</button></div>
-      <div class="ex-info-pop" id="psy-midpoint-info" hidden>The intensity at which the sigmoid F, not the response probability, is 0.5 (vertical line, grey dot). It is not the threshold: in 2AFC without lapses F = 0.5 is P = 0.75, and with the start lapse, 0.74. Moving it shifts the whole curve: at 0.3 the intensity for P = 0.75 is 0.31 instead of 0.51. For the log-scale sigmoids it is an intensity on the log axis.</div>
+      <div class="ex-info-pop" id="psy-midpoint-info" hidden>The intensity at which the sigmoid F, not the response probability, is 0.5 (vertical line, grey dot). It is not the threshold: in 2AFC without lapses F = 0.5 is P = 0.75, and with the start lapse, 0.74. Moving it shifts the whole curve: at 0.3 the intensity for P = 0.75 is 0.31 instead of 0.51. For the log-scale sigmoids it is a positive intensity, drawn on the log axis.</div>
       <input type="range" id="psy-midpoint">
       <input type="number" id="psy-midpoint-num" aria-label="midpoint">
       <div class="ex-label"><label for="psy-width">width, F = 0.05 to 0.95</label><button type="button" class="ex-info" aria-controls="psy-width-info">i</button></div>
@@ -121,7 +121,7 @@ and $\psi$ is $\gamma$; at high intensity $F$ is near 1 and $\psi$ is $1 - \lamb
 $F$ is the distribution function of one of four standard distributions (the evidence distributions of the
 [signal detection pages](sdt_yn.qmd)); $z_{\text{mid}}$ and $z_{\text{span}}$ are fixed by that distribution, so
 that `midpoint` is the intensity where $F = 0.5$ and `width` the distance from $F = 0.05$ to $F = 0.95$
-([Schütt et al., 2016](https://doi.org/10.1016/j.visres.2016.02.002)):
+(the definition bmm cites [Schütt et al., 2016](https://doi.org/10.1016/j.visres.2016.02.002) for). The table is bmm's own construction:
 $z_{\text{mid}}$ is the value of $z$ where $F = 0.5$, and $z_{\text{span}}$ the distance in $z$ from $F = 0.05$ to
 $F = 0.95$. The values are
 
@@ -204,7 +204,8 @@ the log likelihood of a count of positive responses at one intensity and takes e
 scale, while `bmm()` estimates `width` on the log scale, `lapse` and `guess` on the logit scale and `midpoint` on
 the log scale for the log-scale sigmoids; the values on that scale are in the comment. `my_data` stands for your
 own data, and fitting runs Stan through brms. `psychometric_threshold()` works on a fit: the page computes the
-closed form behind it. See the reference pages for
+closed form behind it. The model is available from bmm 1.5.0; CRAN's 1.4.2 has no `psychometric_function()`, so the code above runs
+on bmm 1.5.0 or later. See the reference pages for
 [`psychometric_function()`](https://venpopov.com/bmm/reference/psychometric_function.html),
 [`dpsychometric_function()`](https://venpopov.com/bmm/reference/psychometric_function_dist.html) and
 [`psychometric_threshold()`](https://venpopov.com/bmm/reference/psychometric_threshold.html).
