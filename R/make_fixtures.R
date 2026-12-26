@@ -779,4 +779,101 @@ if (has_since("link_transform", "1.4.1")) {
   write_fx("links", cells)
 } else cat("links skipped: this bmm lacks link_transform()\n")
 
+# --- circmix: capacity versions and variable precision (bmm 1.5.0) ----------------------------------------------------
+# dmixture2p(), dmixture3p() and dimm() with tau, version, K, set_size and ptarget, and the helpers they are built on
+# (R/helpers-circmix.R), written to circmix.json only, so that CRAN's circular.json keeps its cells. Page ranges are
+# bmm's default priors on the link scale, location +- 3 scale: kappa exp(-1) to exp(5), tau exp(-3) to exp(3), K exp(-0.5)
+# to exp(2.5); the cells marked "stress" go beyond them (kappa to 1e4, tau 1e-6 to 1e4, the limits tau Inf and kappa 0)
+# where bmm's grids change scheme or its own tests probe it. bmm's kappa table (2001 nodes) is written out whole, so a
+# port that builds its own table is compared node for node, and kappa(J), J(kappa) and the two grid schemes are
+# compared on their own before any density is.
+if (has_since(".circmix_vp_ld", "1.5.0")) {
+  ns <- asNamespace("bmm")
+  circ <- function(nm) get(nm, ns)
+  src <- basename(find.package("bmm"))
+  xc <- sort(unique(c(seq(-pi, pi, length.out = 33), 0, 2, -1.5, 0.5, 1, -2.5)))
+  cells <- list()
+  add <- function(group, fn, args) {
+    logd <- do.call(get(fn, ns), c(list(x = xc), args, list(log = TRUE)))
+    cells[[length(cells) + 1]] <<- list(fn = fn, group = group, args = args, logd = logd)
+  }
+  # helpers on their own
+  tab <- circ(".circmix_kappa_table")()
+  cells[[1]] <- list(fn = "kappa_table", group = "table", args = list(), logkappa = tab$logkappa, dlogkappa = tab$dlogkappa,
+                     logJ_min = tab$logJ_min, dlogJ = tab$dlogJ)
+  Jv <- c(1e-300, 1e-12, 1e-9, 1e-6, 1e-5, 1.0000001e-5, 1e-3, 0.01, 0.1, 0.5, 1, 1.9999, 2, 2.0001, 3.7, 10, 40, 100, 1e3, 1e4, 9.9999e4,
+          1e5, 1.0001e5, 1e6, 1e9)
+  cells[[length(cells) + 1]] <- list(fn = "circmix_kappa", group = "table", args = list(), J = Jv, kappa = circ(".circmix_kappa")(Jv))
+  kv <- c(1e-6, 0.01, 0.1, 0.37, 1, 2.5, 5, 10, 24.9, 25.1, 50, 100, 148, 500, 999, 1001, 1999, 2001, 1e4, 1e5, 1e6)
+  cells[[length(cells) + 1]] <- list(fn = "circmix_J", group = "table", args = list(), kappa = kv, J = circ(".circmix_J")(kv),
+                                     A = circ(".circmix_A")(kv), log_i0_scaled = circ(".circmix_log_besselI0_scaled")(kv))
+  # the two grid schemes, one component at a time: cos_d from the item to the far side, shapes either side of 2
+  nodes <- 81L
+  comp <- expand.grid(cos_d = c(1, 0.8, 0, -0.5, -1), shape = c(0.05, 0.5, 1.5, 1.9999, 2, 2.0001, 3, 7, 25, 100, 1e3, 1e4),
+                      tau = c(0.05, 0.5, 3, 20))
+  comp$logint <- circ(".circmix_vp_component")(comp$cos_d, comp$shape, comp$tau, nodes, tab)
+  cells[[length(cells) + 1]] <- list(fn = "vp_component", group = "table", args = list(nodes = nodes), cos_d = comp$cos_d,
+                                     shape = comp$shape, tau = comp$tau, logint = comp$logint)
+
+  # a kappa whose gamma shape is `shape` at this tau: J(kappa) = shape * tau
+  kappa_at_shape <- function(shape, tau) circ(".circmix_kappa")(shape * tau)
+
+  # --- mixture2p ---
+  taus <- c(0, 0.05, 0.5, 3, 20)
+  for (tau in taus) for (kappa in c(0.37, 5, 20, 148)) for (p_mem in c(0.6, 1)) if (!(p_mem == 1 && kappa %in% c(0.37, 20)))
+    add("page", "dmixture2p", list(mu = 0.3, kappa = kappa, p_mem = p_mem, tau = tau))
+  for (ver in c("slot", "slot_averaging")) for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60))
+    for (cfg in list(c(K = 3, set_size = 1), c(K = 3, set_size = 2), c(K = 3, set_size = 3), c(K = 3, set_size = 4), c(K = 3, set_size = 6),
+                     c(K = 3, set_size = 8), c(K = 0.6, set_size = 1), c(K = 0.6, set_size = 4), c(K = 2.5, set_size = 3),
+                     c(K = 12.2, set_size = 2), c(K = 12.2, set_size = 5), c(K = 4, set_size = 2), c(K = 4, set_size = 4), c(K = 4, set_size = 8),
+                     c(K = 5, set_size = 8), c(K = 1.5, set_size = 8)))
+      if (tau == 0.3 || kappa == 8 || cfg[["set_size"]] %in% c(1, 3, 8))
+        add("page", "dmixture2p", list(mu = -0.4, kappa = kappa, tau = tau, K = cfg[["K"]], set_size = cfg[["set_size"]], version = ver))
+  # shapes at the switch (J(kappa) = 2 tau, either side), the simple version
+  for (tau in c(0.05, 0.5, 3, 20)) for (f in c(1 - 1e-7, 1, 1 + 1e-7))
+    add("page", "dmixture2p", list(mu = 0, kappa = kappa_at_shape(2 * f, tau), p_mem = 0.7, tau = tau))
+  # a smaller number of nodes
+  for (nd in c(41L, 121L)) add("page", "dmixture2p", list(mu = 0, kappa = 6, p_mem = 0.7, tau = 1.2, vp_nodes = nd))
+  # stress
+  for (tau in c(1e-6, 1e-3, 100, 1e4, 1e6, 1e300, Inf)) for (kappa in c(0.37, 5, 148, 1000, 1e4))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, p_mem = 0.7, tau = tau))
+  for (kappa in c(0, 1e-8, 1e-3)) for (tau in c(0.05, 1, 20))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, p_mem = 0.7, tau = tau))
+  for (ver in c("slot", "slot_averaging")) for (tau in c(1e-3, 50)) for (kappa in c(3, 500))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, tau = tau, K = 4, set_size = 3, version = ver))
+  add("stress", "dmixture2p", list(mu = 0, kappa = 5, p_mem = 0, tau = 1))
+  add("stress", "dmixture2p", list(mu = 0, kappa = 5, tau = 1, K = 4, set_size = 4, version = "slot"))
+
+  # --- mixture3p ---
+  mus <- list(`1` = 0, `2` = c(0, 1), `3` = c(0, 2, -1.5), `5` = c(0, .5, -.5, 3, -3), `8` = equi(8)$mu)
+  mu4 <- c(0, 1, 2, -2)
+  for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60)) for (m in mus)
+    add("page", "dmixture3p", list(mu = m, kappa = kappa, p_mem = 0.6, p_nt = 0.25, tau = tau))
+  add("page", "dmixture3p", list(mu = mus[["3"]], kappa = 8, p_mem = 0.9, p_nt = 0.1, tau = 2))      # no guessing
+  add("page", "dmixture3p", list(mu = mus[["3"]], kappa = 8, p_mem = 0, p_nt = 0, tau = 2))          # guessing only
+  for (ver in c("slot", "slot_averaging")) for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60)) for (m in mus)
+    for (pt in c(0.2, 0.75, 1)) if (pt == 0.75 || tau == 0.3 && kappa == 8)
+      for (K in c(1.5, 3, 6)) if (K == 3 || (pt == 0.75 && tau == 0.3))
+        add("page", "dmixture3p", list(mu = m, kappa = kappa, tau = tau, K = K, ptarget = pt, version = ver))
+  add("page", "dmixture3p", list(mu = mus[["8"]], kappa = 8, tau = 1, K = 4, ptarget = 0.75, version = "slot_averaging"))
+  add("page", "dmixture3p", list(mu = mu4, kappa = 8, tau = 1, K = 4, ptarget = 0.75, version = "slot_averaging"))
+  for (tau in c(1e-3, 100, Inf)) for (kappa in c(0.37, 148, 1000))
+    add("stress", "dmixture3p", list(mu = mus[["3"]], kappa = kappa, p_mem = 0.6, p_nt = 0.2, tau = tau))
+
+  # --- imm ---
+  istart <- list(c = 1, a = 1, b = 1, s = 1)
+  for (n in c(1, 2, 4, 8)) for (tau in c(0, 0.05, 0.5, 5)) for (kappa in c(0.37, 7.39, 148))
+    add("page", "dimm", c(equi(n), istart, list(kappa = kappa, tau = tau)))
+  for (tau in c(0.3, 4)) {
+    add("page", "dimm", c(spaced(8, .5), istart, list(kappa = 8, tau = tau)))
+    for (p in list(list(c = 20.1, a = .0498, s = 20.1), list(c = .0498, a = 20.1, s = .0498), list(c = 5, a = 2, s = 2), list(c = 0, a = 1, s = 1),
+                   list(c = 1, a = 0, s = 1), list(c = 1, a = 1, s = 0), list(b = 0), list(b = 5)))
+      add("page", "dimm", c(equi(8), modifyList(c(istart, list(kappa = 8, tau = tau)), p)))
+  }
+  for (tau in c(1e-3, 100, Inf)) for (kappa in c(0.37, 148, 1000))
+    add("stress", "dimm", c(equi(4), istart, list(kappa = kappa, tau = tau)))
+
+  write_fx("circmix", cells, extra = list(x = xc, bmm_source = paste0("origin/develop@", sub("^develop-", "", src))))
+} else cat("circmix skipped: this bmm lacks the capacity versions and variable precision\n")
+
 cat("bmm", version, "->", out, "\n")
