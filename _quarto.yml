@@ -66,6 +66,7 @@ website:
       - section: "Response times"
         contents:
           - models/ezdm.qmd
+          - models/ezcdm.qmd
           - models/cswald.qmd
           - models/ddm.qmd
   page-footer:
