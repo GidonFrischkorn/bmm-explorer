@@ -779,4 +779,118 @@ if (has_since("link_transform", "1.4.1")) {
   write_fx("links", cells)
 } else cat("links skipped: this bmm lacks link_transform()\n")
 
+# --- psychometric (bmm 1.5.0) ---------------------------------------------------
+# dpsychometric_function() and the closed form behind psychometric_threshold(), all seven sigmoids. Each density cell is
+# one parameter set with flat parallel vectors intensity, x (positive responses) and logd, log = TRUE. Kept apart from
+# the other files: new JSON files only. Source: set BMM_FIXTURE_SOURCE to "<ref>@<sha>" (the dev runner leaves it unset).
+if (has_since("dpsychometric_function", "1.5.0")) {
+  psy_source <- Sys.getenv("BMM_FIXTURE_SOURCE", "bmm develop")
+  psy_sigmoids <- c("normal", "logistic", "gumbel_min", "gumbel_max", "weibull", "lognormal", "loglogistic")
+  psy_log <- c("weibull", "lognormal", "loglogistic")
+  psy_cell <- function(sigmoid, midpoint, width, guess, lapse, n_trials, intensity, x, tag) {
+    g <- expand.grid(i = seq_along(intensity), k = seq_along(x))
+    xi <- intensity[g$i]; xk <- x[g$k]
+    list(fn = "dpsychometric_function", tag = tag, sigmoid = sigmoid,
+      args = list(midpoint = midpoint, width = width, guess = guess, lapse = lapse, n_trials = n_trials),
+      intensity = xi, x = xk,
+      logd = dpsychometric_function(xk, xi, midpoint = midpoint, width = width, guess = guess, lapse = lapse,
+        n_trials = n_trials, sigmoid = sigmoid, log = TRUE))
+  }
+  counts_for <- function(n) if (n <= 10) 0:n else unique(c(0, 1, n %/% 2, n - 1, n))
+  cells <- list()
+  for (sg in psy_sigmoids) {
+    lg <- sg %in% psy_log
+    # linear axis: range 0 to 1, midpoint .5; log axis: three decades, midpoint 0.1
+    int_grid <- if (lg) 10^seq(-3, 0, length.out = 7) else seq(0, 1, length.out = 7)
+    mid <- if (lg) 0.1 else 0.5
+    wid <- if (lg) 1 else 0.3
+    # guess x lapse grid at n_trials 1 and 10; a subset at 100 and 1000
+    for (gs in c(0, 0.01, 0.25, 0.5, 0.9)) for (lp in c(0, 0.02, 0.2, 0.5)) {
+      for (n in c(1, 10)) cells[[length(cells) + 1]] <- psy_cell(sg, mid, wid, gs, lp, n, int_grid, counts_for(n), "rates")
+    }
+    for (n in c(100, 1000)) for (r in list(c(0, 0), c(0.5, 0.02), c(0.25, 0.2), c(0.9, 0.5)))
+      cells[[length(cells) + 1]] <- psy_cell(sg, mid, wid, r[1], r[2], n, int_grid, counts_for(n), "counts")
+    # width from 0.01 to 100 relative to the intensity range (1 on the linear axis, 3 log units on the log axis)
+    for (w in c(0.01, 0.1, 1, 10, 100)) for (n in c(1, 10))
+      cells[[length(cells) + 1]] <- psy_cell(sg, mid, w, 0.5, 0.02, n, if (lg) 10^seq(-3, 2, length.out = 11) else seq(-0.5, 1.5, length.out = 11),
+        counts_for(n), "width")
+    # midpoints over three decades (log axis); shifted midpoints on the linear axis
+    for (m in if (lg) c(0.01, 1, 10) else c(-2, 0, 3)) for (w in if (lg) c(0.3, 3) else c(0.5, 5))
+      cells[[length(cells) + 1]] <- psy_cell(sg, m, w, 0.25, 0.05, 10, if (lg) 10^seq(-3, 3, length.out = 13) else m + seq(-3, 3, length.out = 13) * w,
+        c(0, 3, 7, 10), "midpoint")
+    # the tails: width = zspan makes z the intensity itself (linear axis); z about -40 and +40, and far beyond
+    zspan <- bmm:::.psychometric_z_constants(sg)[["zspan"]]
+    zmid <- bmm:::.psychometric_z_constants(sg)[["zmid"]]
+    ztail <- c(-200, -40, -30, -5, 0, 5, 30, 40, 200)
+    tail_int <- if (lg) exp(ztail - zmid) else ztail - zmid
+    for (r in list(c(0, 0), c(0.5, 0.02), c(0.1, 0)))
+      cells[[length(cells) + 1]] <- psy_cell(sg, if (lg) 1 else 0, zspan, r[1], r[2], 10, tail_int, c(0, 1, 5, 9, 10), "tails")
+    # the cases of bmm's tests: x = 1 at z = -30 (log density finite), x = 0 there, zero rates at z = +-5, +-30
+    cells[[length(cells) + 1]] <- psy_cell(sg, if (lg) 1 else 0, zspan, 0, 0, 1, if (lg) exp(c(-30, 30, -5, 5) - zmid) else c(-30, 30, -5, 5) - zmid, 0:1, "bmm_tests")
+    cells[[length(cells) + 1]] <- psy_cell(sg, 1, 1.5, 0.5, 0.04, 10, c(0.2, 0.5, 1, 2, 4), c(3, 5, 6, 9, 10), "bmm_tests")
+  }
+  cat(sprintf("psychometric: %d density cells\n", length(cells)))
+  # .psychometric_z_constants() and .psychometric_z()
+  for (sg in psy_sigmoids) {
+    k <- bmm:::.psychometric_z_constants(sg)
+    cells[[length(cells) + 1]] <- list(fn = ".psychometric_z_constants", sigmoid = sg, zmid = unname(k[["zmid"]]), zspan = unname(k[["zspan"]]))
+    lg <- sg %in% psy_log
+    xs <- if (lg) 10^seq(-3, 3, length.out = 13) else seq(-3, 3, length.out = 13)
+    for (wm in list(c(if (lg) 0.1 else 0.5, 0.3), c(if (lg) 1 else -1, 5), c(if (lg) 10 else 0, 0.02)))
+      cells[[length(cells) + 1]] <- list(fn = ".psychometric_z", sigmoid = sg, args = list(midpoint = wm[1], width = wm[2]),
+        intensity = xs, z = bmm:::.psychometric_z(xs, wm[1], wm[2], sg))
+    # .psychometric_x_at()
+    f <- c(1e-12, 0.001, 0.05, 0.25, 0.5, 0.75, 0.95, 0.999, 1 - 1e-12)
+    for (wm in list(c(if (lg) 0.1 else 0.5, 0.3), c(if (lg) 1 else -1, 5)))
+      cells[[length(cells) + 1]] <- list(fn = ".psychometric_x_at", sigmoid = sg, args = list(midpoint = wm[1], width = wm[2]),
+        f = f, x = bmm:::.psychometric_x_at(f, wm[1], wm[2], sg))
+  }
+  # .psychometric_threshold_at(): p over 0.05 to 0.95 and at and beyond the asymptotes; NA (undefined) is written "NA"
+  for (sg in psy_sigmoids) {
+    lg <- sg %in% psy_log
+    for (par in list(list(midpoint = if (lg) 0.1 else 0.5, width = if (lg) 1 else 0.3, guess = 0.5, lapse = 0),
+                     list(midpoint = if (lg) 0.1 else 0.5, width = if (lg) 1 else 0.3, guess = 0.5, lapse = 0.1),
+                     list(midpoint = if (lg) 1 else 0, width = if (lg) 0.2 else 2, guess = 0, lapse = 0.02),
+                     list(midpoint = if (lg) 0.05 else 1, width = if (lg) 3 else 0.05, guess = 0.25, lapse = 0.3),
+                     list(midpoint = if (lg) 10 else -1, width = if (lg) 0.01 else 100, guess = 0.9, lapse = 0.5))) {
+      top <- 1 - par$lapse * (1 - par$guess)
+      p <- sort(unique(c(seq(0.05, 0.95, by = 0.05), 0, 0.01, par$guess, par$guess + 1e-9, top - 1e-9, top, 0.99, 1)))
+      at <- bmm:::.psychometric_threshold_at(p, par, sg)
+      cells[[length(cells) + 1]] <- list(fn = ".psychometric_threshold_at", sigmoid = sg, args = par, p = p,
+        threshold = at$threshold, slope = at$slope)
+    }
+  }
+  write_fx("psychometric", cells, extra = list(bmm_source = psy_source))
+
+  # --- simulate_psychometric: rpsychometric_function() against bmm's probabilities ----------------------------------
+  # Per cell: the log probability of a positive response bmm samples from (bmm:::.psychometric_log_probs(), exp() of
+  # its `one`), and the proportion of positive responses in 1e5 trials from rpsychometric_function(): n_trials = 10 over
+  # 1e4 observations (the count is the sum of the observations, a binomial of 1e5 trials) or n_trials = 1 over 1e5.
+  # Cell i draws after set.seed(437 + i) and records the seed.
+  cells <- list()
+  psy_n <- 1e5
+  psy_sample <- function(sigmoid, intensity, midpoint, width, guess, lapse, n_trials) {
+    seed <- 437 + length(cells) + 1
+    set.seed(seed)
+    n_obs <- psy_n / n_trials
+    y <- rpsychometric_function(n_obs, intensity, midpoint = midpoint, width = width, guess = guess, lapse = lapse,
+      n_trials = n_trials, sigmoid = sigmoid)
+    lp <- bmm:::.psychometric_log_probs(intensity, midpoint, width, guess, lapse, sigmoid)
+    p <- sum(y) / psy_n
+    cells[[length(cells) + 1]] <<- list(fn = "rpsychometric_function", seed = seed, n = psy_n, sigmoid = sigmoid,
+      args = list(intensity = intensity, midpoint = midpoint, width = width, guess = guess, lapse = lapse, n_trials = n_trials),
+      log_p_one = lp$one, log_p_zero = lp$zero, p = p, se = sqrt(p * (1 - p) / psy_n))
+  }
+  for (sg in psy_sigmoids) {
+    lg <- sg %in% psy_log
+    mid <- if (lg) 0.1 else 0.5; wid <- if (lg) 1 else 0.3
+    psy_sample(sg, mid, mid, wid, 0.5, 0.02, 10)                 # at the midpoint
+    psy_sample(sg, if (lg) 0.3 else 0.7, mid, wid, 0.25, 0.1, 1)  # above it
+    psy_sample(sg, if (lg) 0.002 else -0.2, mid, wid, 0.01, 0.2, 10)  # below it, rare responses
+  }
+  psy_sample("normal", 0, 0.5, 0.05, 0.5, 0.5, 1)   # far below the midpoint: P = guess, the plateau
+  psy_sample("weibull", 1, 0.1, 0.05, 0, 0, 10)     # far above: P = 1
+  write_fx("simulate_psychometric", cells, extra = list(bmm_source = psy_source))
+} else cat("psychometric skipped: this bmm lacks dpsychometric_function()\n")
+
 cat("bmm", version, "->", out, "\n")
