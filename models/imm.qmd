@@ -230,6 +230,8 @@ distances, so the non-targets get only `a`, as in the full model when `s` is lar
 <script type="module" src="../js/pages/imm.js"></script>
 ```
 
+With variable precision on, the curves are drawn with a faster integration than the printed call: the integral over precision is tabulated and interpolated, and the simulated sample's density is interpolated between points, so the curves agree with the call's 81 integration nodes to within 0.03% of the peak (typed `tau` above 30 is integrated directly).
+
 The code updates with the controls. `dimm()` returns the density for one trial with the colours
 `mu` and distances `dist` in radians, the target first. `imm()` defines the model for a data set in
 which each row is a trial: `nt_features` names the columns with the non-targets' colours,

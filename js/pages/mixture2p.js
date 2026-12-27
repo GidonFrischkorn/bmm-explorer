@@ -49,7 +49,7 @@ function pMem(p, v = version(), n = p.set_size) {
 const logdOf = q => { const f = (x, nodes = PAGE_NODES) => dmixture2p(x, { ...args(q), vp_nodes: nodes }); return vpOn() && q.tau > 0 ? fastLogd(symmetricLogd(f), circmixKappaMax(version(), q.kappa, q.K, q.set_size)) : f; };
 const floor = p => (1 - pMem(p)) / (2 * Math.PI);
 // Simpson intervals follow the narrowest peak (circmix.js), which slot_averaging with many slots makes narrow.
-const within = (p, v = version(), n = p.set_size) => circmixWithin(x => dmixture2p(x, args(p, v, n)), WINDOW, circmixKappaMax(v, p.kappa, p.K, n), vpOn() ? 20 : 160);
+const within = (p, v = version(), n = p.set_size) => circmixWithin(x => dmixture2p(x, args(p, v, n)), WINDOW, circmixKappaMax(v, p.kappa, p.K, n), vpOn() ? 20 : 160, vpOn() ? p.tau : 0);
 const inf = v => (v === Infinity ? "Inf" : v === -Infinity ? "-Inf" : v.toFixed(2));
 
 function problems(p) {

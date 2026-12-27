@@ -242,6 +242,8 @@ cannot be tested, and `K` is estimated from that set size's responses, only belo
 <script type="module" src="../js/pages/mixture3p.js"></script>
 ```
 
+With variable precision on, the curves are drawn with a faster integration than the printed call: the integral over precision is tabulated and interpolated, and the simulated sample's density is interpolated between points, so the curves agree with the call's 81 integration nodes to within 0.03% of the peak (typed `tau` above 30 is integrated directly).
+
 The code updates with the controls. `dmixture3p()` returns the density for one trial; `mu` holds the
 colours in radians, the target first. `mixture3p()` defines the model for a data set in which each
 row is a trial: `resp_error` is the response error, `nt_features` names the columns with the

@@ -268,8 +268,10 @@ function vpComponentTail(cosd, shape, tau, nodes, tab) {
 // of components and points. Held to the direct integral by tests/lib/interpolated-logd.test.mjs.
 const CHEB_N = 40, chebC = Array.from({ length: CHEB_N + 1 }, (_, j) => Math.cos(Math.PI * j / CHEB_N));
 const chebW = chebC.map((_, j) => (j % 2 ? -1 : 1) * (j === 0 || j === CHEB_N ? 0.5 : 1));
+// Beyond tau 30 (the sliders end at 20) the component is no longer smooth in cos(y - mu) near 1, and the direct integral is used.
+const TABLE_MAX_TAU = 30;
 const tables = new Map();
-function vpTable(shape, tau, nodes, tab) {
+export function vpTable(shape, tau, nodes, tab = kappaTable()) {
   const key = `${shape}|${tau}|${nodes}`;
   let f = tables.get(key);
   if (!f) {
@@ -303,7 +305,7 @@ export function circmixVpLd(cosd, logw, logwGuess, kappa, tau, nodes = 81, tab =
   if (tau === Infinity || vpUniform(circmixJ(kappa), tau)) kappa = Math.min(kappa, 0);
   const J = circmixJ(kappa), shape = J / tau;
   if (!(tau > 0 && !vpUniform(J, tau) && 8 * Math.sqrt(trigamma(Math.max(shape, 1))) >= 1e-6)) return circmixLd(cosd, logw, logwGuess, kappa);
-  const component = fast ? vpTable(shape, tau, nodes, tab) : c => vpComponent(c, shape, tau, nodes, tab);
+  const component = fast && tau <= TABLE_MAX_TAU ? vpTable(shape, tau, nodes, tab) : c => vpComponent(c, shape, tau, nodes, tab);
   const memory = logSumExp(logw.map((w, k) => w + component(cosd[k])));
   return logSumExp([memory, logwGuess - LOG2PI]);
 }
@@ -383,19 +385,18 @@ export function interpolatedLogd(logd, stride, nodes) {
 }
 // The pages' two grids, both periodic on [-pi, pi]; other point sets, such as the window of the share within +-20 degrees, are exact.
 // The plot's 361 points are all evaluated. The simulation grid, which only draws samples, takes every 32nd point, or
-// every 16th or 8th where the peak is narrow: the grid step times the stride may not exceed 0.55 of the peak's SD, the SD
-// being 1 / sqrt(kappa) in radians with kappa the largest precision of any slot count. Over the sliders' ranges the drawn
-// curve then stays within 2e-4 of the peak of the 81-node density on the plot and 3e-4 on the simulation grid
-// (tests/lib/interpolated-logd.test.mjs). Where
-// even the finest stride of the simulation grid is too coarse (kappa above about 1500 per slot) that stride is kept.
-const STRIDES = { 361: [1], 4097: [32, 16, 8] }, STEP_PER_SD = { 361: 0.5, 4097: 0.55 };
+// every 16th or 8th where the peak is narrow: the grid step times the stride may not exceed 0.2 of the peak's SD, the SD
+// being 1 / sqrt(kappa) in radians with kappa the largest precision of any slot count. Where even the finest stride is
+// too coarse (kappa above about 1e5 per slot) the grid is evaluated at every point. Measured against the 81-node density over a dense
+// grid of the slider ranges (kappa 0.37 to 148, tau 0.05 to 20, every version, K 0.61 to 12.2, set size 1 to 8;
+// tests/lib/interpolated-logd.test.mjs): the plot is within 6.4e-7 of the peak, the simulation grid within 2.1e-4.
+const STRIDES = { 361: [1], 4097: [32, 16, 8, 4, 2, 1] }, STEP_PER_SD = { 361: 0.5, 4097: 0.2 };
 export function plotStride(length, kappaMax = 0) {
   const ladder = STRIDES[length];
   if (!ladder) return 1;
   const step = 360 / (length - 1), sd = 180 / Math.PI / Math.sqrt(Math.max(kappaMax, 1e-9));
   return ladder.find(s => step * s <= STEP_PER_SD[length] * sd) ?? ladder.at(-1);
 }
-// 41 nodes, the least bmm accepts, on every grid.
 export const fastLogd = (logd, kappaMax = 0) => xs => {
   const stride = plotStride(xs.length, kappaMax);
   return STRIDES[xs.length] ? interpolatedLogd(logd, stride, PAGE_NODES)(xs) : logd(xs);
@@ -415,12 +416,13 @@ export const withinIntervals = (kappaMax, window, least = 20) => {
   return Math.min(2000, Math.max(least, 2 * Math.ceil(window / (sd / 4))));
 };
 // The share of responses within +-window: logd takes the points (and the nodes of the page's integration).
-export const circmixWithin = (logd, window, kappaMax, least = 20) => integrateExp(logd, -window, window, withinIntervals(kappaMax, window, least));
+// Beyond tau 30 the integrand over precision has a heavy tail of narrow peaks, and at least 160 intervals are taken.
+export const circmixWithin = (logd, window, kappaMax, least = 20, tau = 0) =>
+  integrateExp(logd, -window, window, withinIntervals(kappaMax, window, tau > TABLE_MAX_TAU ? Math.max(least, 160) : least));
 
-// The pages integrate over J on 41 nodes instead of bmm's 81 (41 is the least bmm accepts): over the sliders' ranges
-// (kappa 0.37 to 148, tau 0.05 to 20, K 0.61 to 12.2, set size 1 to 8, all versions) the curves differ by at most
-// 6.4e-5 of the peak from the 81-node density, at half the cost. The code a page prints and the parity tests use bmm's 81.
-export const PAGE_NODES = 41;
+// The pages integrate over J on bmm's default 81 nodes, like the printed calls; what differs from them is the tabulation of
+// each component (above) and the interpolation of the simulation grid.
+export const PAGE_NODES = 81;
 
 // A density that is even in x (the target alone, centred on 0) needs only |x|.
 export const symmetricLogd = logd => (xs, nodes) => {
