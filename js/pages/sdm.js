@@ -1,5 +1,5 @@
 // Page script for models/sdm.qmd: sdm(), the signal discrimination model of Oberauer (2023).
-import { dsdm, sdmLogNumer, sdmLogDenom } from "../models/circular.js";
+import { dsdm, sdmLogNumer, sdmLogDenom, c_bessel2sqrtexp, c_sqrtexp2bessel } from "../models/circular.js";
 import { integrateExp } from "../lib/math.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { circularPlot, CIRC_X, DEG } from "../lib/circular-plot.js";
@@ -28,12 +28,11 @@ const sig3 = v => +v.toPrecision(3);
 const rLog = v => (v > 0 ? Math.log(v).toFixed(2) : "-Inf");
 const clamp = (v, { min, max }) => Math.min(Math.max(v, min), max);
 
-// The numerator is c times a function of kappa alone in both parametrizations, so the same density
-// has c_to = c_from * g(from) / g(to), with g the numerator at the target for c = 1. bmm's
-// c_sqrtexp2bessel() and c_bessel2sqrtexp() do this conversion. At kappa = 0 the density is uniform
-// for every c in both parametrizations, so no conversion exists and the user's c is kept.
-const g = (kappa, par) => sdmLogNumer(0, 0, 1, kappa, par);
-const convertC = (c, kappa, from, to) => (from === to || kappa === 0 ? c : c * g(kappa, from) / g(kappa, to));
+// The same density has a different c in each parametrization, converted as bmm's c_bessel2sqrtexp() and
+// c_sqrtexp2bessel() convert it. At kappa = 0 the density is uniform for every c in both parametrizations,
+// so no conversion exists and the user's c is kept.
+const convertC = (c, kappa, from, to) => (from === to || kappa === 0 ? c
+  : from === "bessel" ? c_bessel2sqrtexp(c, kappa) : c_sqrtexp2bessel(c, kappa));
 const start = par => ({ c: sig3(convertC(START_SQRTEXP.c, START_SQRTEXP.kappa, "sqrtexp", par)), kappa: START_SQRTEXP.kappa });
 
 let par = "sqrtexp";
@@ -72,26 +71,31 @@ function drawActivation(p, ref, logZ) {
     `share within ±20° of the target ${fmt(within(p))}.`;
 }
 
+// dsdm() and rsdm() are called in bmm's default parametrization, sqrtexp, the one the model fits, since
+// bmm 1.5.0 deprecates their parametrization argument; under bessel the code converts c first. At kappa = 0
+// the conversion is infinite and the density uniform for every c, so c is passed as it is.
 function drawCode(p) {
-  const sq = convertC(p.c, p.kappa, par, "sqrtexp");
+  const convert = par === "bessel" && p.kappa > 0;
+  const sq = convertC(p.c, p.kappa, par, "sqrtexp"), cArg = convert ? "c_sqrtexp" : p.c;
   // R code: plain ASCII digits and minus, so the snippet pastes into R unchanged.
   $("sdm-code").textContent =
 `library(bmm)
 # density over the response error (radians); bmm fixes mu at 0 unless the formula includes mu
 x <- seq(-pi, pi, length.out = 361)
-d <- dsdm(x, mu = 0, c = ${p.c}, kappa = ${p.kappa}, parametrization = "${par}")
+${convert ? `# dsdm() takes c in the sqrtexp parametrization, where the bessel c = ${p.c} is ${sq.toPrecision(3)}
+c_sqrtexp <- c_bessel2sqrtexp(c = ${p.c}, kappa = ${p.kappa})
+` : ""}d <- dsdm(x, mu = 0, c = ${cArg}, kappa = ${p.kappa})
 plot(x * 180 / pi, d, type = "l", xlab = "response error (degrees)", ylab = "density")
-${sim.on ? simCode(sim.n, `rsdm(n, mu = 0, c = ${p.c}, kappa = ${p.kappa}, parametrization = "${par}")`, WINDOW) + "\n" : ""}
+${sim.on ? simCode(sim.n, `rsdm(n, mu = 0, c = ${cArg}, kappa = ${p.kappa})`, WINDOW) + "\n" : ""}
 # fit: one row per trial; resp_error is the response error in radians
 model <- sdm(resp_error = "resp_error")
 fit <- bmm(formula = bmf(c ~ 1, kappa ~ 1), data = my_data, model = model)
 # bmm estimates c and kappa on the log scale, in the sqrtexp parametrization.` + (p.kappa === 0
 ? ` At kappa = 0 the
 # density is uniform for any c, in both parametrizations, so log(kappa) = -Inf and c has no effect.`
-: par === "bessel"
-? `
-# The density above is the one with c = c_bessel2sqrtexp(c = ${p.c}, kappa = ${p.kappa}) = ${sig3(sq)} there,
-# so log(c) = ${rLog(sq)} and log(kappa) = ${rLog(p.kappa)}.`
+: convert
+? ` For the density
+# above these are log(c_sqrtexp) = ${rLog(sq)} and log(kappa) = ${rLog(p.kappa)}.`
 : ` The values above are
 # log(c) = ${rLog(p.c)} and log(kappa) = ${rLog(p.kappa)}.`);
 }
