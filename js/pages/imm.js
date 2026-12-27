@@ -1,6 +1,6 @@
 // Page script for models/imm.qmd: the interference measurement model, imm(version = "full").
 import { dimm, immWeights } from "../models/circular.js";
-import { integrateExp } from "../lib/math.js";
+import { fastLogd, circmixWithin, PAGE_NODES, warmCircmix } from "../models/circmix.js";
 import { bindPair, readParams, setParams, fmt, LOG } from "../lib/widget.js";
 import { linePlot, el, clear, marker } from "../lib/plot.js";
 import { circularPlot, CIRC_X, DEG, wrap } from "../lib/circular-plot.js";
@@ -11,8 +11,9 @@ import { describePlot, initA11y, sliderAria } from "../lib/a11y.js";
 import { immSummaries, colourText, circlePositionText, squarePositionText } from "../lib/summaries.js";
 
 // bmm's default priors for imm(version = "full"), [mean, sd] on the log link. The sliders span
-// mean +- 3 SD; the prior means are the starting values. b has no prior: bmm() fixes it at 1.
-const PRIOR = { c: [0, 1], a: [0, 1], s: [0, 1], kappa: [2, 1] };
+// mean +- 3 SD; the prior means are the starting values. b has no prior: bmm fixes it to 0 on its log scale
+// (an activation of 1). tau, added by variable precision, has the prior normal(0, 1) on the log link.
+const PRIOR = { c: [0, 1], a: [0, 1], s: [0, 1], kappa: [2, 1], tau: [0, 1] };
 const B = { min: 0, max: 5, step: 0.05, start: 1 };
 const MAX_N = 8, START_N = 4;
 const WINDOW = 20 / DEG;
@@ -32,6 +33,9 @@ const pairs = {
   spacing: bindPair("imm-spacing", "imm-spacing-num", () => { angles = null; draw(); })
 };
 const PAR = ["c", "a", "b", "s", "kappa"];
+const vpOn = () => $("imm-vp").checked;
+// The values of the parameters now, with tau 0 (constant precision) while variable precision is off.
+const withTau = v => ({ ...Object.fromEntries(PAR.map(k => [k, v[k]])), tau: vpOn() ? v.tau : 0 });
 const start = { ...Object.fromEntries(Object.entries(PRIOR).map(([k, [m]]) => [k, LOG.fromRange(m)])), b: B.start };
 
 // The task. On the circle, positions are angles from the target, which sits at the top; angles holds
@@ -61,7 +65,13 @@ function layout(n, spacing, cols = colours, how = mode) {
 // The across-set-size panel always uses the circle preset, whatever was dragged.
 const preset = n => layout(n, maxSpacing(n), null, "preset");
 
-const pWithin = (lay, p) => integrateExp(x => dimm(x, { mu: lay.mu, dist: lay.dist, ...p }), -WINDOW, WINDOW);
+const pWithin = (lay, p) => circmixWithin(x => dimm(x, { mu: lay.mu, dist: lay.dist, vp_nodes: PAGE_NODES, vp_fast: true, ...p }), WINDOW, p.kappa, p.tau > 0 ? 20 : 160, p.tau);
+// The share within the window takes as many Simpson intervals as the peak's width needs (circmix.js); under variable
+// precision at least 20, and the simulation grid is evaluated at every 8th to 32nd point and interpolated (js/models/circmix.js).
+const logdOf = (lay, q) => { const f = (x, nodes = PAGE_NODES) => dimm(x, { mu: lay.mu, dist: lay.dist, ...q, vp_nodes: nodes, vp_fast: true }); return q.tau > 0 ? fastLogd(f, q.kappa) : f; };
+// The starting curves depend on the precision switch and the layout only, so they are computed once for each.
+const memo = new Map();
+const cached = (key, make) => { const k = `${vpOn()}|${key}`; if (!memo.has(k)) memo.set(k, make()); return memo.get(k); };
 const weights = (lay, p) => immWeights({ dist: lay.dist, ...p });
 
 const inRange = (v, lo, hi) => Number.isFinite(v) && v >= lo && v <= hi;
@@ -72,8 +82,8 @@ function problems(p) {
   if (!Number.isInteger(p.set_size) || !inRange(p.set_size, 1, MAX_N)) out.push([["set_size"], "imm-task-hint", `Set size must be a whole number from 1 to ${MAX_N}.`]);
   else if (mode === "circle" && !angles && p.set_size > 1 && !inRange(p.spacing, 0, maxSpacing(p.set_size)))
     out.push([["spacing"], "imm-task-hint", `Spacing must be from 0 to ${fmt(maxSpacing(p.set_size))} rad at set size ${p.set_size}.`]);
-  const bad = PAR.filter(k => !inRange(p[k], 0, Infinity));
-  if (bad.length) out.push([bad, "imm-par-hint", "c, a, b, s and kappa must be numbers ≥ 0."]);
+  const bad = [...PAR, ...(vpOn() ? ["tau"] : [])].filter(k => !inRange(p[k], 0, Infinity));
+  if (bad.length) out.push([bad, "imm-par-hint", "c, a, b, s, kappa and tau must be numbers ≥ 0."]);
   else if (p.c + p.a + p.b <= 0) out.push([["c", "a", "b"], "imm-par-hint", "c, a and b cannot all be 0: nothing would be recalled or guessed."]);
   return out;
 }
@@ -221,11 +231,11 @@ function setPosition(i, [x, y]) {
 const densityAxis = autoAxis(draw), sim = simControls("imm", draw);
 function drawDensity(lay, p, ref) {
   const svg = $("imm-density");
-  const y = q => dimm(CIRC_X, { mu: lay.mu, dist: lay.dist, ...q }).map(Math.exp);
+  const y = q => logdOf(lay, q)(CIRC_X).map(Math.exp);
   circularPlot(svg, {
     W: 500, H: 250, margin: { l: 64, r: 14, t: 10, b: 50 }, window: WINDOW, ylab: "Density (per radian)", axis: densityAxis,
-    series: [{ y: y(ref), color: COLOR.target, dashed: true }, { y: y(p), color: COLOR.target }],
-    bars: circularSimulation(sim, x => dimm(x, { mu: lay.mu, dist: lay.dist, ...p }), WINDOW),
+    series: [{ y: cached(`density${lay.mu}|${lay.dist}`, () => y(ref)), color: COLOR.target, dashed: true }, { y: y(p), color: COLOR.target }],
+    bars: circularSimulation(sim, logdOf(lay, p), WINDOW),
     marks: lay.mu.map((m, i) => ({ at: m, color: hue(m), label: i + 1 }))
   });
 }
@@ -254,14 +264,15 @@ function drawWeights(w, wRef) {
   $("imm-weights-text").textContent = `Now: T ${fmt(w[0])}, non-targets ${fmt(nt)}, G ${fmt(w.at(-1))}.`;
 }
 
+const tw = (lay, q) => weights(lay, q)[0];
 // Returns the drawn curves of the current parameters, { target, within } at set sizes 1 to MAX_N.
 function drawAcross(p, ref, n) {
   const ns = Array.from({ length: MAX_N }, (_, i) => i + 1);
   const curve = (q, f) => ns.map(k => f(preset(k), q));
-  const tw = (lay, q) => weights(lay, q)[0];
+  const refCurve = f => cached(`across${f === tw ? "tw" : "pw"}`, () => curve(ref, f));
   const series = [
-    { x: ns, y: curve(ref, pWithin), color: COLOR.within, dashed: true },
-    { x: ns, y: curve(ref, tw), color: COLOR.target, dashed: true },
+    { x: ns, y: refCurve(pWithin), color: COLOR.within, dashed: true },
+    { x: ns, y: refCurve(tw), color: COLOR.target, dashed: true },
     { x: ns, y: curve(p, pWithin), color: COLOR.within },
     { x: ns, y: curve(p, tw), color: COLOR.target }
   ];
@@ -292,11 +303,11 @@ function drawCode(lay, p) {
 # density over the response error (radians) for one trial with the display above;
 # colours mu in radians from the target, dist = ${unit}
 x <- seq(-pi, pi, length.out = 361)
-d <- dimm(x, mu = ${rvec(lay.mu)}, dist = ${rvec(lay.dist)},
-          c = ${p.c}, a = ${p.a}, b = ${p.b}, s = ${p.s}, kappa = ${p.kappa})
+d <- dimm(x = x, mu = ${rvec(lay.mu)}, dist = ${rvec(lay.dist)},
+          c = ${p.c}, a = ${p.a}, b = ${p.b}, s = ${p.s}, kappa = ${p.kappa}${p.tau > 0 || vpOn() ? `, tau = ${p.tau}` : ""}, log = FALSE)
 plot(x * 180 / pi, d, type = "l", xlab = "response error (degrees)", ylab = "density")
-` + (sim.on ? simCode(sim.n, `rimm(n, mu = ${rvec(lay.mu)}, dist = ${rvec(lay.dist)},
-          c = ${p.c}, a = ${p.a}, b = ${p.b}, s = ${p.s}, kappa = ${p.kappa})`, WINDOW) + "\n" : "") + (nt === 0
+` + (sim.on ? simCode(sim.n, `rimm(n = n, mu = ${rvec(lay.mu)}, dist = ${rvec(lay.dist)},
+          c = ${p.c}, a = ${p.a}, b = ${p.b}, s = ${p.s}, kappa = ${p.kappa}${vpOn() ? `, tau = ${p.tau}` : ""})`, WINDOW) + "\n" : "") + (nt === 0
 ? `
 # imm() needs at least one non-target; at set size 1 the model has only target and guessing.`
 : `
@@ -305,11 +316,12 @@ model <- imm(resp_error = "resp_error",
              nt_features = ${cols("nt_col")},
              nt_distances = ${cols("nt_dist")},
              set_size = ${lay.n},
-             version = "full")
-fit <- bmm(formula = bmf(c ~ 1, a ~ 1, s ~ 1, kappa ~ 1), data = my_data, model = model)
-# bmm() fixes b = 1 (log b = 0) and estimates c, a, s and kappa on the log scale. ${p.b > 0
+             version = "full"${vpOn() ? `,
+             variable_precision = TRUE` : ""})
+fit <- bmm(formula = bmf(c ~ 1, a ~ 1, s ~ 1, kappa ~ 1${vpOn() ? ", tau ~ 1" : ""}), data = my_data, model = model)
+# bmm() fixes b to 0 on its log scale (b = 1) and estimates c, a, s, kappa${vpOn() ? " and tau" : ""} on the log scale. ${p.b > 0
   ? `Scaled to b = 1, the values
-# above are log(c) = ${lg(p.c / p.b)}, log(a) = ${lg(p.a / p.b)}, log(s) = ${lg(p.s)}, log(kappa) = ${lg(p.kappa)} there.`
+# above are log(c) = ${lg(p.c / p.b)}, log(a) = ${lg(p.a / p.b)}, log(s) = ${lg(p.s)}, log(kappa) = ${lg(p.kappa)}${vpOn() ? `, log(tau) = ${lg(p.tau)}` : ""} there.`
   : `b = 0 (no guessing) has no
 # counterpart there: with b fixed at 1 the guessing weight is never exactly 0.`}`);
 }
@@ -330,16 +342,17 @@ function draw() {
   pairs.spacing.range.disabled = pairs.spacing.num.disabled = single || mode === "square" || moved;
   $("imm-spread").disabled = single;
   $("imm-task-hint").textContent = moved ? "items moved: Equidistant or a new set size restores the spacing" : "";
-  $("imm-par-hint").textContent = "c, a, s, kappa: sliders move in log units. b: fixed at 1 in bmm(), free here.";
+  $("imm-grp-tau").hidden = !vpOn();
+  $("imm-par-hint").textContent = "c, a, s, kappa, tau: sliders move in log units. b: fixed to 0 on the log scale (b = 1) in bmm(), free here.";
   for (const [, hint, msg] of bad) $(hint).textContent = msg;
   if (bad.length) return;
-  const p = Object.fromEntries(PAR.map(k => [k, v[k]]));
+  const p = withTau(v), ref = withTau(start);
   const lay = layout(v.set_size, single ? 0 : v.spacing);
   drawDisplay(lay);
   drawWheel(lay);
-  drawDensity(lay, p, start);
-  drawWeights(weights(lay, p), weights(lay, start));
-  const across = drawAcross(p, start, v.set_size);
+  drawDensity(lay, p, ref);
+  drawWeights(weights(lay, p), weights(lay, ref));
+  const across = drawAcross(p, ref, v.set_size);
   drawCode(lay, p);
   const summaries = immSummaries({ lay, mode, w: weights(lay, p), within: pWithin(lay, p), deg: Math.round(WINDOW * DEG), across });
   for (const [id, text] of Object.entries(summaries)) describePlot($(id), text);
@@ -398,7 +411,9 @@ for (const r of document.querySelectorAll('input[name="imm-layout"]')) r.addEven
 $("imm-equi").addEventListener("click", () => { setMode("circle"); angles = null; pairs.spacing.value = maxSpacing(lastN); draw(); });
 $("imm-scatter").addEventListener("click", () => { setMode("square"); points = scatter(lastN); draw(); });
 $("imm-spread").addEventListener("click", () => { colours = null; draw(); });
+$("imm-vp").addEventListener("change", draw);
 $("imm-reset").addEventListener("click", () => {
+  $("imm-vp").checked = false;
   setParams(pairs, { ...start, set_size: START_N });
   onSetSize();
   setMode("circle");
@@ -417,3 +432,5 @@ setParams(pairs, { ...start, set_size: START_N, spacing: maxSpacing(START_N) });
 draw();
 initInfo();
 initA11y();
+// the tables the first variable-precision redraw would build (a few ms), built here instead
+warmCircmix();

@@ -56,8 +56,10 @@ Then the five sections:
 | IMM | non-target positions and distances | the error distribution as items are added around the wheel |
 | SDT mAFC, ranking | `m` | accuracy by `m`; ranking: P(rank 1) and the last rank by `m` |
 | SDT yes/no, rating | none (number of thresholds only) | ROC; the paragraph |
-| mixture2p, SDM | none | the paragraph: the model is silent on set size; the mixture weights (mixture2p) and the activation and normaliser (SDM) in the fourth panel |
-| mixture3p | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
+| mixture2p (`simple`), SDM | none | the paragraph: the model is silent on set size; the mixture weights (mixture2p) and the activation and normaliser (SDM) in the fourth panel |
+| mixture2p (`slot`, `slot_averaging`) | set size, through the capacity `K`: the weight of memory is min(1, `K` / set size), and under slot averaging the precision of an item follows its number of slots | the weight of memory and the share within ±20° against set size 1 to 8; under `slot`, `K` is not identified above the largest set size in the data |
+| mixture3p (`simple`) | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
+| mixture3p (`slot`, `slot_averaging`) | set size and the non-targets' colours; the set size is the number of colours in `mu`, and the weight of memory follows `K` and set size, shared between target and non-targets by `ptarget` | the same four weights against set size 1 to 8, now moving with `K` |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
 

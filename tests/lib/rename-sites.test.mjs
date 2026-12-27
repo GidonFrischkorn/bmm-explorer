@@ -1,8 +1,8 @@
-// bmm 1.5.0 renames the location of mixture2p, mixture3p and imm from mu1 to mu (bmm#434; explorer #33). The pages
-// keep mu1 until the CRAN oracle moves to 1.5.0, because the formulas a reader copies run on CRAN bmm. This list
-// holds every place a repository file names mu1, draw names such as b_mu1_Intercept included, so the rename is one
-// known diff: a new mention fails here until it is added, and the rename empties the list. The other half of #33
-// (p_nt to ptarget) is not in bmm develop yet and is not covered. Static: the page modules touch the DOM when imported.
+// bmm 1.5.0 renames the location of mixture2p, mixture3p and imm from mu1 to mu (bmm#434; explorer #33), and the pages
+// say mu. No tracked file may name mu1 as the model parameter again, draw names such as b_mu1_Intercept included: the
+// list of known sites that guarded the rename is empty, and a new mention fails here. The other half of #33 (p_nt to
+// ptarget) is not covered: the simple version of mixture3p keeps p_nt, and ptarget exists only in the capacity versions.
+// Static: the page modules touch the DOM when imported.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -15,13 +15,6 @@ const SELF = "tests/lib/rename-sites.test.mjs";
 const BINARY = /\.(png|jpe?g|gif|ico|webp|pdf|woff2?|ttf|otf|eot)$/i;
 // Not \b: "_" is a word character, and bmm names the draws b_mu1_Intercept.
 const MU1 = /(?<![A-Za-z0-9])mu1(?![A-Za-z0-9])/;
-const SITES = [
-  ["js/pages/mixture2p.js", "# density over the response error (radians); bmm fixes mu1, the location, at 0 unless the formula includes mu1"],
-  ["models/mixture2p.qmd", "component, `mu1` in its formulas, at 0 by default; a systematic bias in the responses can be"],
-  ["models/mixture2p.qmd", "estimated by adding `mu1 ~ 1` to the formula."],
-  ["CONTRIBUTING.md", "lists, which can differ from the density's: `mixture2p()` lists `mu1`, `kappa` and `thetat`, the logit of"],
-  ["CONTRIBUTING.md", "prediction gets no slider and stays at its fixed value: the location `mu1` of `mixture2p` moves the"]
-];
 
 // Tracked files only, as CI sees them: untracked artefacts and scratch files cannot fail the test, so a new file is
 // scanned once it is added. Without git this throws, so the test fails.
@@ -33,8 +26,8 @@ function files() {
   return list.filter(f => f !== SELF && !BINARY.test(f) && fs.existsSync(path.join(ROOT, f)));
 }
 
-test("every mention of mu1 in the repository is a listed rename site", () => {
+test("no file in the repository names mu1 as the model parameter", () => {
   const found = files().flatMap(f => fs.readFileSync(path.join(ROOT, f), "utf8").split("\n")
     .filter(line => MU1.test(line)).map(line => [f, line.trim()]));
-  assert.deepEqual(found.sort(), [...SITES].sort());
+  assert.deepEqual(found, []);
 });

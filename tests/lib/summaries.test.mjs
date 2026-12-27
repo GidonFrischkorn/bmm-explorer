@@ -58,15 +58,15 @@ test("mixture3p: one non-target's share at the current and the last set size, wi
   const mu = n => [0, ...Array.from({ length: n - 1 }, (_, i) => r2(Math.atan2(Math.sin(2 * Math.PI * (i + 1) / n), Math.cos(2 * Math.PI * (i + 1) / n))))];
   const s4 = S.mixture3pSummaries({ mu: mu(4), p_mem: 0.33, p_nt: 0.33, maxN: 8 });
   // 0.33 / 3 = 0.11, 0.33 / 7 = 0.047, guessing 1 - 0.66 = 0.34
-  assert.equal(s4["mix3-across"], "Weights across set sizes 2 to 8: memory 0.33, all non-targets 0.33 and guessing 0.34 at every set size; " +
+  assert.equal(s4["mix3-across"], "Weights across set sizes 2 to 8: target 0.33, all non-targets 0.33 and guessing 0.34 at every set size; " +
     "one non-target gets 0.11 at set size 4 and 0.05 at set size 8.");
-  assert.equal(s4["mix3-weights"], "Weights now: memory 0.33, non-targets 0.33 (0.11 each), guessing 0.34.");
+  assert.equal(s4["mix3-weights"], "Weights now: target 0.33, non-targets 0.33 (0.11 each), guessing 0.34.");
   assert.equal(s4["mix3-wheel"], "Colour wheel: target at 0 degrees, 3 non-targets at 90, 180 and −90 degrees.");
   const s8 = S.mixture3pSummaries({ mu: mu(8), p_mem: 0.33, p_nt: 0.33, maxN: 8 });
   assert.match(s8["mix3-across"], /one non-target gets 0\.05 at set size 8 and 0\.33 at set size 2\.$/);
   assert.doesNotMatch(s8["mix3-across"], /falls to/);
   const s2 = S.mixture3pSummaries({ mu: mu(2), p_mem: 0.5, p_nt: 0.5, maxN: 8 });
-  assert.equal(s2["mix3-weights"], "Weights now: memory 0.50, non-target 0.50, guessing 0.00.");
+  assert.equal(s2["mix3-weights"], "Weights now: target 0.50, non-target 0.50, guessing 0.00.");
   assert.equal(s2["mix3-wheel"], "Colour wheel: target at 0 degrees, the non-target at 180 degrees.");
 });
 
@@ -203,4 +203,16 @@ test("SDT yes/no and rating", () => {
   assert.equal(r["sdtrating-latent"], "Noise and signal evidence densities with d 1.00 and sdratio 1.20 and 2 rating thresholds at 0.00 and 0.84.");
   assert.equal(r["sdtrating-roc"], "ROC with 2 points; the strictest threshold gives hit rate 0.50 at false-alarm rate 0.20.");
   assert.equal(r["sdtrating-bars"], "Most likely rating: 1 on noise trials, 3 on signal trials; rating 3 gets 0.20 of noise and 0.50 of signal responses.");
+});
+
+test("capacity versions: mixture2p names the set-size plot, mixture3p allows one item", () => {
+  const s = S.mixture2pSummaries({ p_mem: 0.68, within: 0.48, deg: 20, version: "slot", across: [0.68, 0.48] });
+  assert.equal(s["mix2-across-plot"], "Weight of memory and share of responses within 20 degrees of the target against set sizes 1 to 8, now and at the " +
+    "starting values. At the current set size, memory weight 0.68 and 0.48 within 20 degrees.");
+  assert.equal(s["mix2-weights"], undefined);
+  assert.equal(S.mixture2pSummaries({ p_mem: 0.5, within: 0.4, deg: 20 })["mix2-across-plot"], undefined);
+  const one = S.mixture3pSummaries({ mu: [0], p_mem: 1, p_nt: 0, maxN: 8, minN: 1, version: "slot" });
+  assert.equal(one["mix3-wheel"], "Colour wheel with the target's colour at 0 degrees; no other colours.");
+  assert.equal(one["mix3-weights"], "Weights now: target 1.00, guessing 0.00.");
+  assert.match(one["mix3-across"], /^Weights across set sizes 1 to 8 under the slot version: the weight of memory \(target and non-targets together\) falls as items are added/);
 });
