@@ -9,9 +9,10 @@
 # fixtures job on every change to a page.
 name: Snippets
 
+# bmm-1.5.0 collects the pages for bmm 1.5.0 until CRAN has it: checked on every push, like main.
 on:
   push:
-    branches: [main]
+    branches: [main, bmm-1.5.0]
     paths:
       - "models/*.qmd"
       - "js/**"

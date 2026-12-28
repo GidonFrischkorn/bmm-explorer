@@ -66,11 +66,22 @@ counts <- function(cols, size = 20) {
 # stimulus (0 noise, 1 signal) and a two-level condition, crossed, for the signal detection formulas
 design <- function() data.frame(stimulus = rep(0:1, each = n_row / 2), condition = factor(rep(c("a", "b"), n_row / 2)))
 circular <- function(model, ...) angles(vars(model, "resp_error", ...))
+# the capacity versions of the mixture models also name a set size column: sizes from 1 to the largest set the model
+# has colours for, a non-target's colour NA on the trials that do not show it
+with_set_size <- function(d, model) {
+  size <- vars(model, "set_size")
+  if (!is.character(size)) return(d)
+  nt <- vars(model, "nt_features")
+  d[[size]] <- rep_len(seq_len(if (length(nt)) length(nt) + 1 else 8), n_row)
+  for (i in seq_along(nt)) d[[nt[i]]][d[[size]] < i + 1] <- NA
+  d
+}
 recipes <- list(
   # response error in radians, plus the non-target colours and distances where the model has them
-  "models/mixture2p" = function(model, env) circular(model),
+  "models/mixture2p" = function(model, env) with_set_size(circular(model), model),
+  "models/tcc"       = function(model, env) circular(model),
   "models/sdm"       = function(model, env) circular(model),
-  "models/mixture3p" = function(model, env) circular(model, "nt_features"),
+  "models/mixture3p" = function(model, env) with_set_size(circular(model, "nt_features"), model),
   "models/imm"       = function(model, env) cbind(circular(model, "nt_features"),
                          as.data.frame(setNames(replicate(length(vars(model, "nt_distances")), runif(n_row, 0.2, pi), simplify = FALSE),
                                                 vars(model, "nt_distances")))),
@@ -90,6 +101,9 @@ recipes <- list(
                            (\(d) setNames(d, c(vars(model, "response"), vars(model, "n_trials"))))(),
   "models/sdt_rating"  = function(model, env) cbind(design(), counts(vars(model, "response"))),
   "models/sdt_ranking" = function(model, env) counts(vars(model, "response")),
+  # counts of positive responses at a range of intensities (above 0, for the sigmoids on a log scale)
+  "models/psychometric_function" = function(model, env) data.frame(n = sample(10:40, n_row, replace = TRUE), i = seq(0.1, 1.2, length.out = n_row), t = 40) |>
+                           (\(d) setNames(d, c(vars(model, "response"), vars(model, "intensity"), vars(model, "n_trials"))))(),
   # response times in seconds and a 0/1 response; the summary statistics of a cell for ezdm
   "models/ddm"         = function(model, env) data.frame(rt = runif(n_row, 0.3, 1.5), response = rep(0:1, n_row / 2)),
   "models/cswald"      = function(model, env) data.frame(rt = runif(n_row, 0.3, 1.5), response = c(0, rep(1, n_row - 1))),  # few errors, which the simple version assumes
@@ -99,8 +113,19 @@ recipes <- list(
     d[[vars(model, "n_trials")]] <- 100
     d[[vars(model, "n_upper")]] <- sample(30:90, n_row, replace = TRUE)
     d
+  },
+  "models/ezcdm"       = function(model, env) {
+    cols <- vars(model, "mean_angle", "var_angle", "mean_rt", "var_rt")
+    d <- as.data.frame(setNames(replicate(length(cols), runif(n_row, 0.1, 0.9), simplify = FALSE), cols))
+    d[[vars(model, "n_trials")]] <- 100
+    d
   }
 )
+# trial-level data a snippet summarises before the fit (ezcdm_summary_stats())
+trials <- function() data.frame(angle = runif(100, -1, 1), rt = runif(100, 0.3, 1.5), target = 0)
+# Pages whose constructor bmm's develop branch does not have yet: skipped, and listed, until it does.
+pending <- c("models/tcc" = "tcc", "models/ezcdm" = "ezcdm")
+lacks_model <- function(page) page %in% names(pending) && !exists(pending[[page]], asNamespace("bmm"), inherits = FALSE)
 
 # Rewrites `x <- bmm(formula = F, data = D, model = M)` into `x <- default_prior(F, data = D, model = M)`. The formula
 # is the first argument, which is where bmm's default_prior() method dispatches on. Returns NULL for any other
@@ -122,11 +147,15 @@ run_snippet <- function(page, code) {
   if (is.null(recipe)) return(paste0("no data recipe for page ", page, " in R/check_snippets.R"))
   env <- new.env(parent = globalenv())
   delayedAssign("my_data", recipe(env$model, env), assign.env = env)
+  delayedAssign("my_trials", trials(), assign.env = env)
   tryCatch({
     exprs <- parse(text = code, keep.source = FALSE)
+    fit <- NULL   # the name the fit is assigned to; a call on it needs a fitted model, so only its function is looked up
     for (e in exprs) {
       if (is.call(e) && identical(e[[1]], as.name("library"))) next
-      e <- rewrite_fit(e) %||% e
+      if (!is.null(fit) && fit %in% all.vars(e)) { match.fun(eval(e[[1]], env)); next }
+      r <- rewrite_fit(e)
+      if (!is.null(r)) { fit <- as.character(r[[2]]); e <- r }
       invisible(withVisible(eval(e, env)))
     }
     ""
@@ -139,7 +168,9 @@ if (!length(snips$snippets)) stop("no snippets in ", input)
 pdf(NULL)
 errors <- list()
 per_page <- list()
+skipped <- character()
 for (s in snips$snippets) {
+  if (lacks_model(s$page)) { skipped <- c(skipped, s$page); next }
   current <- list(page = s$page, state = s$states[[1]])
   fit_line <- grepl("(^|\n)fit <- bmm\\(", s$code)
   per_page[[s$page]] <- (per_page[[s$page]] %||% c(snippets = 0, fit_lines = 0)) + c(1, fit_line)
@@ -153,7 +184,8 @@ invisible(dev.off())
 
 cat("\nsnippets per page (snippets run, of which with an active fit line run as default_prior()):\n")
 for (p in names(per_page)) cat(sprintf("  %-20s %3d  %3d\n", p, per_page[[p]][["snippets"]], per_page[[p]][["fit_lines"]]))
+for (p in unique(skipped)) cat(sprintf("  %-20s skipped (%d snippets): this bmm has no %s()\n", p, sum(skipped == p), pending[[p]]))
 n_warn <- if (is.null(warnings_file)) NA else length(readLines(warnings_file))
-cat(sprintf("%d snippets, %d with an error, %s warnings\n", length(snips$snippets), length(errors),
+cat(sprintf("%d snippets, %d with an error, %s warnings\n", length(snips$snippets) - length(skipped), length(errors),
             if (is.na(n_warn)) "unrecorded" else n_warn))
 quit(status = if (length(errors)) 1L else 0L)
