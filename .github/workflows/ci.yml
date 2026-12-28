@@ -1,8 +1,9 @@
 name: CI
 
+# bmm-1.5.0 collects the pages for bmm 1.5.0 until CRAN has it: checked on every push, never deployed.
 on:
   push:
-    branches: [main]
+    branches: [main, bmm-1.5.0]
   pull_request:
   workflow_dispatch:
 
@@ -62,7 +63,7 @@ jobs:
           path: _site
 
   deploy:
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
     environment:

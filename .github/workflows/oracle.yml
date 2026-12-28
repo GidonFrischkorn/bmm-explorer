@@ -4,7 +4,7 @@ name: Oracle
 
 on:
   push:
-    branches: [main]
+    branches: [main, bmm-1.5.0]
     paths: ["R/**", "tests/parity/**", "js/models/**", ".github/workflows/oracle.yml"]
   pull_request:
     paths: ["R/**", "tests/parity/**", "js/models/**", ".github/workflows/oracle.yml"]

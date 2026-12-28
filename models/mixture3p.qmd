@@ -20,7 +20,7 @@ toc: false
         <div class="ex-panel-title">Task settings</div>
         <div class="ex-controls">
           <div class="ex-label"><label for="mix3-set-size">set size, items on the display</label><button type="button" class="ex-info" aria-controls="mix3-set-size-info">i</button></div>
-          <div class="ex-info-pop" id="mix3-set-size-info" hidden>Items on the display. The non-targets share <code>p_nt</code> equally, so each gets <code>p_nt</code> / (set size − 1): with more items each swap peak is lower, and together they keep <code>p_nt</code>. At the start, with <code>p_nt</code> = 0.33, going from set size 4 to 8 lowers each non-target's share from 0.11 to 0.05.</div>
+          <div class="ex-info-pop" id="mix3-set-size-info" hidden>Items on the display. The non-targets share <code>p_nt</code> equally, so each gets <code>p_nt</code> / (set size − 1): with more items each swap peak is lower, and together they keep <code>p_nt</code>. At the start, with <code>p_nt</code> = 0.33, going from set size 4 to 8 lowers each non-target's share from 0.11 to 0.05. In the capacity versions the set size also sets the weight of memory, min(1, <code>K</code> / set size) under <code>slot</code>, and may be 1. In bmm: the number of colours in <code>mu</code>, and the <code>set_size</code> of the model.</div>
           <input type="range" id="mix3-set-size">
           <input type="number" id="mix3-set-size-num" aria-label="set size">
           <div class="ex-hint" id="mix3-task-hint"></div>
@@ -28,8 +28,10 @@ toc: false
         <div class="ex-buttons">
           <button type="button" class="btn btn-sm btn-outline-secondary" id="mix3-spread">Even colours</button>
         </div>
-        <p class="ex-note">Set size and the non-targets' colours enter the density as the number and the
+        <p class="ex-note" id="mix3-task-simple">Set size and the non-targets' colours enter the density as the number and the
         places of the non-target peaks. They do not change how much weight the non-targets get together.</p>
+        <p class="ex-note" id="mix3-task-cap" hidden>In the capacity versions the set size also sets how much weight memory gets, and
+        with it the target and the non-targets.</p>
       </section>
     </div>
   </section>
@@ -37,19 +39,53 @@ toc: false
   <div class="ex-p-controls">
   <section class="ex-panel" aria-label="Parameters">
     <div class="ex-panel-title">Parameters</div>
+    <div class="ex-modelrow">
+      <span class="ex-label"><label class="ex-select">version
+        <select id="mix3-version">
+          <option value="simple">simple</option>
+          <option value="slot">slot</option>
+          <option value="slot_averaging">slot_averaging</option>
+        </select>
+      </label><button type="button" class="ex-info" aria-controls="mix3-version-info" aria-label="About version">i</button></span>
+      <span class="ex-label"><label class="ex-select"><input type="checkbox" id="mix3-vp"> variable precision</label><button type="button" class="ex-info" aria-controls="mix3-vp-info" aria-label="About variable precision">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="mix3-version-info" hidden>How the weights are set (bmm 1.5.0). <code>simple</code> is bmm's default: <code>p_mem</code> and <code>p_nt</code> are free. In the capacity versions <code>slot</code> and <code>slot_averaging</code> a capacity <code>K</code> says how often a response comes from memory (the target or a non-target), and <code>ptarget</code> how often that memory is the target rather than a non-target. In <code>slot</code> an item is held at full precision or not at all, so memory gets min(1, <code>K</code> / set size); in <code>slot_averaging</code> the <code>K</code> slots are shared out, and an item with several slots is recalled more precisely. The set size is the number of colours in <code>mu</code>. At the start (<code>K</code> = 2.72, <code>ptarget</code> = 0.75, set size 4) memory gets 0.68 under <code>slot</code>, the target 0.51 of it and all non-targets 0.17.</div>
+    <div class="ex-info-pop" id="mix3-vp-info" hidden>Off, every memory response has the same precision <code>kappa</code> (constant precision, bmm's default). On (<code>variable_precision = TRUE</code>, bmm 1.5.0), the precision changes from trial to trial: the Fisher information J of the memory is drawn from a gamma distribution with mean J(<code>kappa</code>) and scale <code>tau</code>, and <code>kappa</code> describes the average trial. bmm integrates the gamma numerically, so fits take much longer, and <code>tau</code> needs much data to be estimated.</div>
     <div class="ex-controls">
+      <div class="ex-grp" id="mix3-grp-p_mem">
       <div class="ex-label"><label for="mix3-p_mem">p_mem, probability of recalling the target</label><button type="button" class="ex-info" aria-controls="mix3-p_mem-info">i</button></div>
       <div class="ex-info-pop" id="mix3-p_mem-info" hidden>Probability that the target is recalled: the response scatters around the target's colour (0) with precision <code>kappa</code>. Guessing gets what <code>p_mem</code> and <code>p_nt</code> leave: at the start, 1 − 0.33 − 0.33 = 0.34. bmm's formulas call it <code>thetat</code> and turn it into a weight with a softmax in which guessing is the reference.</div>
       <input type="range" id="mix3-p_mem">
       <input type="number" id="mix3-p_mem-num" aria-label="p_mem">
+      </div>
+      <div class="ex-grp" id="mix3-grp-p_nt">
       <div class="ex-label"><label for="mix3-p_nt">p_nt, probability of reporting a non-target</label><button type="button" class="ex-info" aria-controls="mix3-p_nt-info">i</button></div>
       <div class="ex-info-pop" id="mix3-p_nt-info" hidden>Probability of reporting a non-target instead of the target, a swap error. The response then scatters around that item's colour, and each non-target is reported equally often. At the start, <code>p_nt</code> = 0.33 at set size 4 gives each of the 3 non-targets 0.11. bmm's formulas call it <code>thetant</code>.</div>
       <input type="range" id="mix3-p_nt">
       <input type="number" id="mix3-p_nt-num" aria-label="p_nt">
+      </div>
+      <div class="ex-grp" id="mix3-grp-K" hidden>
+      <div class="ex-label"><label for="mix3-K">K, capacity</label><button type="button" class="ex-info" aria-controls="mix3-K-info">i</button></div>
+      <div class="ex-info-pop" id="mix3-K-info" hidden>Capacity: the number of items (<code>slot</code>) or of slots to share out (<code>slot_averaging</code>). With the set size it sets how often a response comes from memory. Under <code>slot</code>, bmm cannot identify <code>K</code> above the largest set size in the data, where every item is remembered whatever <code>K</code> is. With a single set size the capacity rule of either version cannot be tested, and bmm estimates <code>K</code> from that set size's responses, only below it. At the start, <code>K</code> = 2.72 at set size 4 gives a weight of memory of 0.68; raising <code>K</code> to 7.39 gives 1 under <code>slot</code>.</div>
+      <input type="range" id="mix3-K">
+      <input type="number" id="mix3-K-num" aria-label="K">
+      </div>
+      <div class="ex-grp" id="mix3-grp-ptarget" hidden>
+      <div class="ex-label"><label for="mix3-ptarget">ptarget, probability of the target given memory</label><button type="button" class="ex-info" aria-controls="mix3-ptarget-info">i</button></div>
+      <div class="ex-info-pop" id="mix3-ptarget-info" hidden>Of the responses that come from memory, the probability that the memory is the target's; the rest are swap errors, shared equally by the non-targets. At set size 1 there is nothing to swap to. At the start, <code>ptarget</code> = 0.75 and <code>K</code> = 2.72 at set size 4 give the target 0.51 and each of the 3 non-targets 0.06. bmm estimates it on the logit scale (default prior logistic(1, 1)).</div>
+      <input type="range" id="mix3-ptarget">
+      <input type="number" id="mix3-ptarget-num" aria-label="ptarget">
+      </div>
       <div class="ex-label"><label for="mix3-kappa">kappa, precision of the memory</label><button type="button" class="ex-info" aria-controls="mix3-kappa-info">i</button></div>
-      <div class="ex-info-pop" id="mix3-kappa-info" hidden>Precision of every memory response, to the target or to a non-target: the concentration of each von Mises peak. It moves no weight between the three kinds of response. At the start, raising <code>kappa</code> from 7.39 to 20.1 lifts the density at the target from 0.41 to 0.64 per radian, while the weights stay put: 0.33 for the target, 0.11 for each non-target, 0.34 for guessing.</div>
+      <div class="ex-info-pop" id="mix3-kappa-info" hidden>Precision of every memory response, to the target or to a non-target: the concentration of each von Mises peak. It moves no weight between the three kinds of response. At the start, raising <code>kappa</code> from 7.39 to 20.1 lifts the density at the target from 0.41 to 0.64 per radian, while the weights stay put: 0.33 for the target, 0.11 for each non-target, 0.34 for guessing. With variable precision it is the precision of the average trial; under <code>slot_averaging</code>, of one slot.</div>
       <input type="range" id="mix3-kappa">
       <input type="number" id="mix3-kappa-num" aria-label="kappa">
+      <div class="ex-grp" id="mix3-grp-tau" hidden>
+      <div class="ex-label"><label for="mix3-tau">tau, variability of precision</label><button type="button" class="ex-info" aria-controls="mix3-tau-info">i</button></div>
+      <div class="ex-info-pop" id="mix3-tau-info" hidden>Scale of the trial-to-trial variability in memory precision (variable precision only). Near 0 the precision is constant at <code>kappa</code>; larger values spread it across trials, with a few very precise and many imprecise ones, which fattens the tails of every peak. The mean precision stays at J(<code>kappa</code>). It moves no weight. Under <code>slot_averaging</code> the gamma describes one slot. bmm estimates <code>tau</code> on the log scale.</div>
+      <input type="range" id="mix3-tau">
+      <input type="number" id="mix3-tau-num" aria-label="tau">
+      </div>
       <div class="ex-hint" id="mix3-par-hint"></div>
     </div>
     <button type="button" class="btn btn-sm btn-outline-secondary" id="mix3-reset">Reset</button>
@@ -66,7 +102,7 @@ toc: false
     <svg id="mix3-density" role="img" aria-label="Predicted density of the response error from minus 180 to 180 degrees, now and at the starting values, with the target, non-target and guessing components shaded"></svg>
     <svg id="mix3-weights" role="img" aria-label="Mixture weights of memory, each non-target and guessing, now and at the starting values"></svg>
     <div class="ex-legend">
-      Weights: M is memory (the target), the numbers are the non-targets, G is guessing. Solid: now;
+      Weights: T is the target (<code>p_mem</code>; <code>M</code> times <code>ptarget</code> in the capacity versions), the numbers are the non-targets, G is guessing. Solid: now;
       dashed and "start": starting values (see Explore); band: ±20° around the target, the window
       simulate counts. Shaded: the
       <span class="blue">target component</span> and the <span class="orange">non-target components</span>,
@@ -114,6 +150,25 @@ $p_\text{nt} = e^{\theta_{nt}} / (1 + e^{\theta_t} + e^{\theta_{nt}})$ and the g
 $1 / (1 + e^{\theta_t} + e^{\theta_{nt}})$. This page uses the probabilities, the argument names of
 `dmixture3p()`.
 
+Since bmm 1.5.0 the model has two more choices, both on this page. The `version` says where the
+weights come from. In `simple`, the version above, `p_mem` and `p_nt` are free. In the two capacity
+versions of [Zhang & Luck (2008)](https://doi.org/10.1038/nature06860), `slot` and `slot_averaging`,
+a capacity `K` says how often a response comes from memory at all, and `ptarget` is the probability
+that this memory is the target's rather than a non-target's, so the weights are
+$p_\text{mem} = M\,p_\text{target}$, $p_\text{nt} = M\,(1 - p_\text{target})$ with the weight of
+memory $M$ (the target and the non-targets together). In `slot` an item is held at full precision or not at all, $M = \min(1, K / n)$ for $n$
+items. In `slot_averaging` the `K` slots are shared out: an item gets $\lfloor K / n \rfloor$ slots,
+or one more with probability $K / n - \lfloor K / n \rfloor$, an item without a slot is guessed, and an
+item with $j$ slots is recalled with Fisher information $j\,J(\kappa)$. The capacity versions read the set
+size from the number of colours in `mu` and ignore `p_mem` and `p_nt`.
+
+The second choice is variable precision ([van den Berg et al., 2012](https://doi.org/10.1073/pnas.1117465109)).
+With `variable_precision = TRUE` the precision of a memory response is no longer the same on every
+trial: the Fisher information $J$ of the memory is drawn from a gamma distribution with mean
+$J(\kappa)$ and scale `tau`, and the density of the error is the mixture averaged over that
+distribution. `kappa` is then the precision of the average trial, and as `tau` goes to 0 the model
+returns to constant precision.
+
 ## The task
 
 One trial is a colour reproduction with several items. The participant sees $n$ coloured items, one
@@ -129,11 +184,16 @@ difference to the [interference measurement model](imm.qmd) (IMM), which uses th
 The density has a peak at the target (blue) and one at each non-target's colour (orange), on the
 flat floor of guesses (grey). Move `p_nt` and watch weight shift between the non-target peaks and the floor
 or the target peak, move `kappa` and all peaks get narrower together, and drag a colour to move its
-peak. The bars under the density show the weights: M for memory (the target), numbers for the
+peak. The bars under the density show the weights: T for the target, numbers for the
 non-targets, G for guessing.
 
 `kappa` has bmm's normal(2, 1) prior on the log scale; its slider spans the prior mean ± 3 SD in log
-units, and the number field shows $e^{-1} = 0.37$ to $e^{5} = 148$. `p_mem` and `p_nt` run from 0 to
+units, and the number field shows $e^{-1} = 0.37$ to $e^{5} = 148$. `K` (normal(1, 0.5), from
+$e^{-0.5} = 0.61$ to $e^{2.5} = 12.2$) and `tau` (normal(0, 1), from $e^{-3} = 0.05$ to $e^{3} = 20.1$)
+move the same way; `ptarget` runs from 0 to 1. `p_mem` and `p_nt` give way to `K` and `ptarget` in the
+capacity versions, and the `tau` slider appears when variable precision is on; with it off, the model has
+constant precision and the density is the one without `tau`. The capacity versions start at `K` = $e^{1}$ = 2.72
+and `ptarget` = 0.75, the default argument of `dmixture3p()`, and allow set sizes from 1 to 8. `p_mem` and `p_nt` run from 0 to
 1 with the limit above, which the sliders keep as you move them: each stops where the other leaves
 no room. The starting values, kept by the dashed curve and the "start" bars, are
 `p_mem` = `p_nt` = 0.33 and `kappa` = $e^{2} = 7.39$: with `thetat` and `thetant` at 0, the medians of
@@ -148,12 +208,29 @@ non-targets' colours set where those peaks sit. The non-targets share `p_nt` equ
 $n - 1$ non-targets gets $p_\text{nt} / (n - 1)$ (bmm adds $\log(1 / (n - 1))$ to `thetant` for each
 non-target), so a larger set size gives more non-target peaks, each lower than before, while all
 of them together keep `p_nt`, as the target keeps `p_mem` and guessing the rest. Set size 1,
-which `mixture3p()` accepts, has no non-target: bmm sets every non-target term to $-100$, the softmax
-renormalises, and `p_nt` is split between the target and guessing in proportion to their own weights
-(at `thetat` = `thetant` = 0, 0.5 each instead of a third each). The set-size control on this page
-runs from 2 to 8. The Across set size panel draws the weights against set size. <span id="mix3-across-now"></span>
+which `mixture3p()` accepts, has no non-target, and the model weighs the target against guessing alone
+(at `thetat` = 0, 0.5 each instead of a third each; `dmixture3p()` gives guessing everything that
+`p_mem` leaves, `p_nt` included). This matters when fitting. Before bmm 1.5.0, a formula that estimated one `thetant` per set size
+held the set-size-1 value at 0. Now that value is estimated like the others (the capacity versions
+do the same for `ptarget`), but trials with one item cannot inform it, because there is nothing to
+swap to, so it only reflects its prior. `bmm()` warns and names the coefficients concerned. Read the
+set-size-1 coefficient as prior-only, or give set size 1 a level of its own in a factor. The curves
+on this page do not depend on it. The set-size control on this page
+runs from 2 to 8 for `simple` and from 1 to 8 for the capacity versions. The Across set size panel draws the weights against set size.
+<span id="mix3-across-now"></span>
 
+::: {#mix3-across-simple-text}
 {{< include _silent-on-set-size.qmd >}}
+:::
+
+::: {#mix3-across-cap-text}
+In the capacity versions the weights themselves depend on set size: with `K` and `ptarget` fixed, the
+weight of memory falls as items are added once the set size passes `K`, and the target keeps the share
+`ptarget` of it. Under `slot_averaging` an item that does get slots also holds fewer of them, so every
+peak widens or stays as wide. bmm states two limits. Under `slot`, `K` is not identified above the largest set size in the
+data, where every item is remembered whatever `K` is. With a single set size the capacity rule of either version
+cannot be tested, and `K` is estimated from that set size's responses, only below it. Vary the set size in the design.
+:::
 
 ## In bmm
 
@@ -165,10 +242,14 @@ runs from 2 to 8. The Across set size panel draws the weights against set size. 
 <script type="module" src="../js/pages/mixture3p.js"></script>
 ```
 
+With variable precision on, the curves are drawn with a faster integration than the printed call: the integral over precision is tabulated and interpolated, and the simulated sample's density is interpolated between points, so the curves agree with the call's 81 integration nodes to within 0.03% of the peak (typed `tau` above 30 is integrated directly).
+
 The code updates with the controls. `dmixture3p()` returns the density for one trial; `mu` holds the
 colours in radians, the target first. `mixture3p()` defines the model for a data set in which each
 row is a trial: `resp_error` is the response error, `nt_features` names the columns with the
-non-targets' colours, and `set_size` is the number of items on the display. `bmf()` writes the formula
+non-targets' colours, and `set_size` is the number of items on the display; `version` and
+`variable_precision` choose the versions above. Since bmm 1.5.0 `dmixture3p()` takes `tau`, `K`, `ptarget` and `version`, and
+`log` has to be named. The arguments `version`, `variable_precision`, `tau`, `K` and `ptarget` in the printed code need bmm 1.5.0; the `simple` version without variable precision also runs on 1.4.2. `bmf()` writes the formula
 and `bmm()` estimates the parameters; `my_data` stands for your own data, and fitting runs Stan
 through brms. In the formula bmm calls `p_mem` `thetat` and `p_nt` `thetant`. See the
 [mixture models article](https://venpopov.com/bmm/articles/bmm_mixture_models.html) and the
