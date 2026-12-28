@@ -46,6 +46,10 @@ write_fx <- function(name, cells, extra = list()) {
   cat(sprintf("%-10s %3d cells\n", name, length(cells)))
 }
 x <- seq(-pi, pi, length.out = 61)
+# c for dsdm() and rsdm() called without parametrization, deprecated in bmm 1.5.0: their default, sqrtexp,
+# gives the bessel density for c converted by c_bessel2sqrtexp().
+sdm_c <- function(c, kappa, parametrization) if (parametrization == "bessel") c_bessel2sqrtexp(c, kappa) else c
+kappa_conv <- c(0.1, 0.5, 1, 3.5, 5.75, 20, 50, 200, 1000)
 # 100 trials split as predicted, rounded so the counts sum to 100 (the pages' d*() calls do the same)
 split100 <- function(p) { k <- floor(100 * p); r <- order(-(100 * p - k)); i <- r[seq_len(100 - sum(k))]; k[i] <- k[i] + 1; k }
 # Quadrature rules the pages read from nodes.json, collected from the m3 and sdt sections below.
@@ -109,10 +113,18 @@ stopifnot(!vapply(mass_corners, is.null, logical(1)))
 for (p in c(lapply(1:8, function(n) c(equi(n), start)), mass_corners))
   cells[[length(cells) + 1]] <- list(fn = "dimm_mass", args = c(p, list(lo = -h, hi = h)),
     mass = integrate(function(x) do.call(dimm, c(list(x = x), p)), -h, h, rel.tol = 1e-12)$value)
+# bmm 1.5.0 deprecates dsdm()'s parametrization argument: the reference is dsdm() in its default, sqrtexp,
+# and a bessel cell is the same density with c converted by c_bessel2sqrtexp(). args keep the
+# parametrization the port is called with, so its bessel branch is held to bmm's conversion.
 for (p in list(c(3, 3.5), c(1, .5), c(10, 20), c(.2, 8), c(6, 60), c(2, 200), c(0.05, 1)))
   for (par in c("sqrtexp", "bessel"))
     cells[[length(cells) + 1]] <- list(fn = "dsdm", args = list(mu = 0, c = p[1], kappa = p[2], parametrization = par),
-      x = x, logd = dsdm(x, mu = 0, c = p[1], kappa = p[2], log = TRUE, parametrization = par))
+      x = x, logd = dsdm(x, mu = 0, c = sdm_c(p[1], p[2], par), kappa = p[2], log = TRUE))
+# The conversions themselves, which the sdm page prints, over kappa (x) from the slider's lower end to
+# typed values far beyond its upper end, 50. At kappa = 0 they are infinite and the page keeps c.
+for (f in c("c_bessel2sqrtexp", "c_sqrtexp2bessel"))
+  cells[[length(cells) + 1]] <- list(fn = f, args = list(c = 7.57), x = kappa_conv,
+    value = get(f)(7.57, kappa_conv))
 write_fx("circular", cells)
 
 # --- m3 ----------------------------------------------------------------------
@@ -510,10 +522,12 @@ sim_expected <- function(d) {
        within = int(function(x) 1, -w20, 0) + int(function(x) 1, 0, w20))
 }
 sim_cell <- function(fn, args, seed) {
-  d <- function(x) do.call(get(paste0("d", fn)), c(list(x = x), args))
+  # An sdm cell records the page's parametrization in args; bmm is called in its default with c converted.
+  bmm_args <- if (fn == "sdm") modifyList(args, list(c = sdm_c(args$c, args$kappa, args$parametrization), parametrization = NULL)) else args
+  d <- function(x) do.call(get(paste0("d", fn)), c(list(x = x), bmm_args))
   RNGkind("Mersenne-Twister", "Inversion", "Rejection")
   set.seed(seed)
-  draws <- do.call(get(paste0("r", fn)), c(list(n = sim_n), args))
+  draws <- do.call(get(paste0("r", fn)), c(list(n = sim_n), bmm_args))
   list(fn = fn, args = args, expected = sim_expected(d), n = sim_n, seed = seed, sample = sim_stats(draws))
 }
 # kappa e^5 is 148, as the pages compute exp(slider) at 3 significant digits.

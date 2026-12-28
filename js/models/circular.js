@@ -1,4 +1,5 @@
-// Ports of bmm's circular densities (R/distributions.R): dmixture2p, dmixture3p, dimm, dsdm.
+// Ports of bmm's circular densities (R/distributions.R): dmixture2p, dmixture3p, dimm, dsdm, and the
+// conversion of the SDM's c between its parametrizations (R/helpers-parameters.R).
 // Log densities, bmm's argument names, x in radians. Held to bmm by tests/parity/circular.test.mjs.
 import { LOG2PI, dvonmises, logSumExp, mapX, logI0 } from "../lib/math.js";
 import {
@@ -75,6 +76,13 @@ export function sdmLogNumer(x, mu, c, kappa, parametrization = "sqrtexp") {
 }
 // besselI(kappa, 0, expon.scaled = TRUE) on the log scale
 const logI0scaled = k => logI0(k) - k;
+
+// bmm's c_bessel2sqrtexp() and c_sqrtexp2bessel(): the c that gives the same density in the other
+// parametrization, the ratio of the two numerators at c = 1. Infinite or 0 at kappa = 0, as in bmm, where
+// the density is uniform for every c.
+const besselToSqrtexp = kappa => Math.exp(logI0scaled(kappa)) * Math.sqrt(2 * Math.PI * kappa);
+export const c_bessel2sqrtexp = (c, kappa) => c / besselToSqrtexp(kappa);
+export const c_sqrtexp2bessel = (c, kappa) => c * besselToSqrtexp(kappa);
 
 // The normaliser is the integral of exp(numerator) over the circle. bmm uses stats::integrate on a
 // half period; the integrand is smooth and periodic, so an equispaced sum over the full period
