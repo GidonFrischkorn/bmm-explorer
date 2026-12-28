@@ -226,3 +226,18 @@ test("tcc: the target's option, the share within the window, and the across pane
   assert.equal(s["tcc-across"], "Share of responses within 20 degrees of the target across 12, 36, 72, 180 and 360 response options at d 1.65: 0.49 with 12 options and 0.69 with 360.");
   assert.match(S.tccSummaries({ q: { d: 1.65, kappa: 2.86, shape: "laplace", n: 72 }, target: 0.1, within: 0.58, deg: 20, ns, across })["tcc-across"], /0\.58 at the 72 on the page\.$/);
 });
+
+test("psychometric function summaries: the threshold, and its absence outside the asymptotes", () => {
+  const base = { q: { task: "2afc", m: 4, sigmoid: "normal" }, range: [0, 1], asym: [0.5, 0.976], p: 0.75, psiMid: 0.738,
+    levels: [0, 0.5, 1], probs: [0.5, 0.738, 0.976], ns: [10, 40, 160], sampled: null };
+  const s = S.psychometricSummaries({ ...base, thr: { threshold: 0.509, slope: 1.25 } });
+  assert.equal(s["psy-tiles"], "One trial: a 2AFC trial with the stimulus in one of two intervals.");
+  assert.equal(s["psy-curve"], "P(positive response) against intensity from 0 to 1 under the normal sigmoid, lower asymptote 0.50, " +
+    "upper asymptote 0.98, 0.74 at the midpoint; threshold at P = 0.75 is intensity 0.509, slope 1.25 per unit.");
+  assert.match(s["psy-across"], /^Observed proportion at 3 intensities from 0 to 1: expected 0\.50, 0\.74, 0\.98, with a band of two SD that narrows .* from 10 to 160\.$/);
+  const none = S.psychometricSummaries({ ...base, p: 0.98, thr: { threshold: null, slope: null }, sampled: [0.4, 0.7, 1] });
+  assert.match(none["psy-curve"], /no threshold at P = 0\.98: it lies outside the asymptotes\.$/);
+  assert.match(none["psy-across"], / Sample: 0\.40, 0\.70, 1\.00\.$/);
+  assert.match(S.psychometricSummaries({ ...base, q: { task: "mafc", m: 4, sigmoid: "weibull" }, thr: { threshold: null } })["psy-tiles"], /^One trial: a 4-AFC/);
+  assert.match(S.psychometricSummaries({ ...base, q: { task: "yesno", m: 4, sigmoid: "normal" }, thr: { threshold: null } })["psy-tiles"], /yes\/no trial/);
+});

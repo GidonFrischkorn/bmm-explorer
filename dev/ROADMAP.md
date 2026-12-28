@@ -61,6 +61,7 @@ Then the five sections:
 | mixture3p (`simple`) | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
 | mixture3p (`slot`, `slot_averaging`) | set size and the non-targets' colours; the set size is the number of colours in `mu`, and the weight of memory follows `K` and set size, shared between target and non-targets by `ptarget` | the same four weights against set size 1 to 8, now moving with `K` |
 | TCC | `n_options` and the similarity function (given, not estimated); set size only through `d` | the share of responses within ±20° across `n_options`, now and at the starting values; the paragraph on set size entering through `d` |
+| psychometric function | stimulus intensity, row by row (`n_trials` sets only the binomial spread; the guess rate is a property of the task) | the observed proportion at seven constant-stimuli intensities, expected value and ± 2 SD at 10, 40 and 160 trials per level |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
 | ezcdm (bmm 1.5.0) | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed mean cosine of the angles and of the observed mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
@@ -122,6 +123,8 @@ the new page, a redraw under 16 ms measured in the browser, no AI-pattern vocabu
   before the next deployment.
 - Each new page answers the question every page answers: which task settings enter the likelihood
   (for TCC the similarity function and `n_options`, with set size only through `d`, for the psychometric functions the stimulus level).
+- `psychometric_function` (bmm 1.5.0, E14d): `models/psychometric_function.qmd`, `js/models/psychometric.js`, fixtures
+  `psychometric.json` and `simulate_psychometric.json`; built against bmm develop, deployed once CRAN has the model.
 - The circular mixture rewrite in bmm's development branches adds versions to `mixture2p` and
   `mixture3p` (`slot` and `slot_averaging`, with a capacity `K` and, in `mixture3p`, a target
   weight); the default `simple` version keeps bmm 1.4's `thetat` and `thetant`. The versions and

@@ -50,6 +50,10 @@ after the first names a model above it and says what it adds to that model or do
     operating characteristic) do they give?
   - [`sdt_ranking`](models/sdt_ranking.qmd): all `m` items put in order instead of one picked. Which
     rank does the target get, and what do the ranks after the first say about the evidence distribution?
+  - [`psychometric_function`](models/psychometric_function.qmd): beside `sdt_mafc`, for tasks that vary the
+    stimulus intensity instead of `m`. The guess rate is 1 / `m` in forced choice and a parameter in yes/no,
+    and a lapse rate holds accuracy below 1. At which intensity does the curve reach a target probability, and
+    how steeply?
 - **A response time and one of two responses**, such as a lexical decision
   - [`ezdm`](models/ezdm.qmd): what probability of each response and what mean and variance of the
     response times follow from the drift, the boundary, the non-decision time and, in `4par`, the
@@ -106,6 +110,9 @@ The same models by family, with what each page shows.
 - [Ranking (`sdt_ranking`)](models/sdt_ranking.qmd): the rank the target receives among `m` items, under
   `gumbel_min` or `normal` evidence. The number of items is part of the model, and the ranks after the first
   are what tell the two distributions apart where accuracy does not.
+- [Psychometric function (`psychometric_function`)](models/psychometric_function.qmd): the probability of a
+  positive response against stimulus intensity, under seven sigmoids, with a guess rate and a lapse rate. The
+  intensity is part of the model; the number of trials per level sets only the spread of the observed proportions.
 
 ### Response times
 

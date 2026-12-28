@@ -17,9 +17,10 @@ On the M3, MPT, yes/no and rating pages a black line on each bar marks the sampl
 yes/no and rating pages the sample's rates also appear as points on the ROC. On the m-AFC page a black
 dot marks the sample's proportion correct at the current `d`. On the TCC page the sample is a
 histogram behind the curve, per option, with the expected mean |error| and share within ±20° next to
-the sample's. The ezcdm page has no simulate switch: its Across trial counts panel draws the
-sampling distributions of the mean cosine of the angles and of the mean response time, ±2 SD bands
-across `n_trials`. The sample keeps its random numbers
+the sample's. On the psychometric function page a black dot marks the sample's proportion of
+positive responses at each of seven intensities. The ezcdm page has no simulate switch: its Across
+trial counts panel draws the sampling distributions of the mean cosine of the angles and of the mean
+response time, ±2 SD bands across `n_trials`. The sample keeps its random numbers
 while the sliders move, and New sample draws other ones; how far a sample of 50 or 200 trials strays
 from the expected values is a view of the noise in a real data set. For the circular SD of widely
 spread errors part of the gap is a bias, not noise: a small sample gives a lower value than expected.

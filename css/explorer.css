@@ -249,3 +249,9 @@ a > code { color: #0a58ca; }
   #mix2-widget .ex-task-pair .task-note, #mix3-widget .ex-task-pair .task-note,
   #mix2-widget .ex-task-pair .task-bin, #mix3-widget .ex-task-pair .task-bin { font-size: 29px; }
 }
+/* Psychometric function page: the threshold readout beside the trial's tiles, and the notes in the drawing. */
+.psy-p-row { flex-wrap: wrap; }
+.psy-p-row input[type="number"] { width: 4.8em; }
+#psy-readout { font-size: 0.9em; line-height: 1.4; margin-top: 0.3rem; }
+.psy-guess-fixed:empty { display: none; }
+#psy-tiles .sdt-note, #psy-tiles .task-note { font-size: 21px; }

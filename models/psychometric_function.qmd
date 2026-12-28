@@ -1,0 +1,211 @@
+---
+title: "Psychometric function"
+subtitle: "How often a stimulus is detected or discriminated: proportion of positive responses against stimulus intensity"
+model: psychometric_function
+page-layout: full
+toc: false
+---
+
+```{=html}
+<div class="ex-dash" id="psy-widget">
+  <section class="ex-panel ex-p-task" aria-label="The task">
+    <div class="ex-panel-title">The task: how strong does the stimulus have to be?</div>
+    <div class="sdt-task-pair">
+      <svg id="psy-tiles" role="img" aria-label="One trial: the stimulus, whose strength follows the threshold marker, shown as one tile in yes/no and in one of several tiles in forced choice"></svg>
+      <div>
+        <div class="ex-label psy-p-row"><label for="psy-p">Threshold at P =</label>
+          <input type="number" id="psy-p" min="0.01" max="0.99" step="0.01" value="0.75" aria-label="Target P of the threshold">
+          <button type="button" class="ex-info" aria-controls="psy-p-info">i</button></div>
+        <div class="ex-info-pop" id="psy-p-info" hidden>The performance level of the threshold: the intensity at which the probability of a positive response reaches this value, and the slope of the curve there. It is not the <code>midpoint</code> parameter, which is where the sigmoid F, not the response probability, is 0.5. It starts at 0.75 in forced choice, the usual target, which is exactly where F = 0.5 in 2AFC without lapses, and at 0.5 in yes/no. The curve only reaches values between its two asymptotes: with the default settings, typing 0.98 gives "undefined", because the upper asymptote is 0.976, as in bmm.</div>
+        <div class="ex-hint" id="psy-p-hint"></div>
+        <div class="ex-readout" id="psy-readout"></div>
+      </div>
+    </div>
+    <div class="ex-legend">Orange: the stimulus, drawn as strong as the threshold marker's intensity (the midpoint's where the threshold is undefined).</div>
+  </section>
+
+  <div class="ex-p-controls">
+  <section class="ex-panel" aria-label="Task settings">
+    <div class="ex-panel-title ex-title-row">Task settings
+      <span class="ex-label"><label class="ex-select">task
+        <select id="psy-task">
+          <option value="yesno">yes/no</option>
+          <option value="2afc" selected>2AFC</option>
+          <option value="mafc">m-AFC</option>
+        </select>
+      </label><button type="button" class="ex-info" aria-controls="psy-task-info" aria-label="About the task">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="psy-task-info" hidden>Sets the lower asymptote, the guess rate. In <code>yes/no</code> it is a parameter: the observer says yes at an intensity far below the midpoint, a false alarm, at <code>guess</code>. In <code>2AFC</code> it is fixed at 0.5 (<code>guess = 0.5</code>) and in <code>m-AFC</code> at 1 / <code>m</code>, because a guess picks the right alternative by chance. At the start (2AFC), the curve runs from 0.5 up; in m-AFC with <code>m</code> = 4 the lower asymptote falls to 0.25 and the intensity for P = 0.75 rises from 0.51 to 0.58.</div>
+    <div class="ex-controls ex-inline psy-mafc-only" hidden>
+      <div class="ex-label"><label for="psy-m">m</label><button type="button" class="ex-info" aria-controls="psy-m-info">i</button></div>
+      <div class="ex-info-pop" id="psy-m-info" hidden>Alternatives on one trial; <code>guess</code> is 1 / <code>m</code>. At 4, a guess is right a quarter of the time, so the curve starts at 0.25.</div>
+      <input type="range" id="psy-m" min="3" max="10" step="1">
+      <input type="number" id="psy-m-num" min="3" max="10" step="1" aria-label="m">
+    </div>
+    <div class="ex-hint psy-guess-fixed" id="psy-guess-fixed"></div>
+  </section>
+
+  <section class="ex-panel" aria-label="Parameters">
+    <div class="ex-panel-title ex-title-row">Parameters
+      <span class="ex-label"><label class="ex-select">sigmoid
+        <select id="psy-sigmoid">
+          <option value="normal">normal</option>
+          <option value="logistic">logistic</option>
+          <option value="gumbel_min">gumbel_min</option>
+          <option value="gumbel_max">gumbel_max</option>
+          <option value="weibull">weibull</option>
+          <option value="lognormal">lognormal</option>
+          <option value="loglogistic">loglogistic</option>
+        </select>
+      </label><button type="button" class="ex-info" aria-controls="psy-sigmoid-info" aria-label="About the sigmoid">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="psy-sigmoid-info" hidden>The shape F of the rise, seven choices. <code>normal</code>, <code>logistic</code>, <code>gumbel_min</code> and <code>gumbel_max</code> apply F to the intensity itself. <code>weibull</code>, <code>lognormal</code> and <code>loglogistic</code> apply the F of <code>gumbel_min</code>, <code>normal</code> and <code>logistic</code> to the logarithm of the intensity instead: they need positive intensities, the axis is logarithmic, and they are separate choices, not copies of the first three. Midpoint and width keep their meaning in all seven. At the start, intensity 0.25 gives P = 0.52 under <code>normal</code>, 0.54 under <code>gumbel_min</code> and 0.50 under <code>gumbel_max</code>. Changing between the linear and the log-scale sigmoids resets midpoint and width: their ranges and the axis differ.</div>
+    <div class="ex-controls">
+      <div class="ex-label"><label for="psy-midpoint">midpoint, F = 0.5</label><button type="button" class="ex-info" aria-controls="psy-midpoint-info">i</button></div>
+      <div class="ex-info-pop" id="psy-midpoint-info" hidden>The intensity at which the sigmoid F, not the response probability, is 0.5 (vertical line, grey dot). It is not the threshold: in 2AFC without lapses F = 0.5 is P = 0.75, and with the start lapse, 0.74. Moving it shifts the whole curve: at 0.3 the intensity for P = 0.75 is 0.31 instead of 0.51. For the log-scale sigmoids it is a positive intensity, drawn on the log axis.</div>
+      <input type="range" id="psy-midpoint">
+      <input type="number" id="psy-midpoint-num" aria-label="midpoint">
+      <div class="ex-label"><label for="psy-width">width, F = 0.05 to 0.95</label><button type="button" class="ex-info" aria-controls="psy-width-info">i</button></div>
+      <div class="ex-info-pop" id="psy-width-info" hidden>The distance on the intensity axis from F = 0.05 to F = 0.95 (the green bracket); in log units for the log-scale sigmoids. A narrower width is a steeper curve: at the start (0.5) the bracket runs from 0.25 to 0.75 and the slope at P = 0.75 is 1.25 per unit of intensity; at 0.25 it is 2.50.</div>
+      <input type="range" id="psy-width">
+      <input type="number" id="psy-width-num" aria-label="width">
+      <div class="ex-label"><label for="psy-lapse">lapse</label><button type="button" class="ex-info" aria-controls="psy-lapse-info">i</button></div>
+      <div class="ex-info-pop" id="psy-lapse-info" hidden>The share of trials on which the observer does not attend and answers at the guess rate. It lowers the upper asymptote to 1 − <code>lapse</code> (1 − <code>guess</code>). With this definition the curve rises with intensity for every value of the two rates. The lapse rate of Wichmann and Hill (2001), and of psignifit and Palamedes, is a different number: the gap between the upper asymptote and 1, which is <code>lapse</code> (1 − <code>guess</code>) here, half of bmm's <code>lapse</code> in 2AFC. A lapse rate from such a paper corresponds to the "Wichmann–Hill lapse" in the readout, not to this slider: at the start, 0.047 against 0.024. At 0.2 the upper asymptote is 0.90 and the curve reaches only 0.70 at the midpoint; P = 0.9 has no threshold.</div>
+      <input type="range" id="psy-lapse">
+      <input type="number" id="psy-lapse-num" aria-label="lapse">
+      <div class="ex-label psy-yesno-only" hidden><label for="psy-guess">guess</label><button type="button" class="ex-info" aria-controls="psy-guess-info">i</button></div>
+      <div class="ex-info-pop" id="psy-guess-info" hidden>The lower asymptote in yes/no: the probability of a yes at an intensity far too weak to see. In forced choice it is fixed by the task, so this control is hidden there. At the start, 0.047, with the start lapse, the curve passes P = 0.50 at the midpoint.</div>
+      <input type="range" id="psy-guess" class="psy-yesno-only" hidden>
+      <input type="number" id="psy-guess-num" class="psy-yesno-only" aria-label="guess" hidden>
+      <div class="ex-hint" id="psy-hint"></div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="psy-reset">Reset</button>
+  </section>
+  </div>
+
+  <section class="ex-panel ex-p-bars" aria-label="Psychometric function">
+    <div class="ex-panel-title">P(positive response) by intensity</div>
+    <svg id="psy-curve" role="img" aria-label="Probability of a positive response against stimulus intensity, with the sigmoid, the two asymptotes, the midpoint, the width and the threshold"></svg>
+    <div class="ex-legend">Dashed curve: F alone. Dotted: asymptotes. Grey dot: midpoint, F = 0.5. Green bracket: width, F = 0.05 to 0.95. Orange circle: threshold.</div>
+  </section>
+
+  <section class="ex-panel ex-p-across" aria-label="Constant-stimuli design">
+    <div class="ex-panel-title ex-title-row">Observed proportion at seven intensities
+      <span class="ex-label ex-sim"><label><input type="checkbox" id="psy-sim"> simulate</label>
+        <select id="psy-sim-n" aria-label="Trials per level"><option>10</option><option selected>40</option><option>160</option></select>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="psy-sim-new">New sample</button><button type="button" class="ex-info" aria-controls="psy-sim-info" aria-label="About simulate">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="psy-sim-info" hidden>Draws the number of positive responses at each of the seven intensities, with the chosen trials per level, and marks the sample's proportions with black dots at that size's bars. Below the panel: the expected proportion at each intensity, left to right, and, in brackets, the sample's. The sample keeps its random numbers while the sliders move, so it changes with the parameters; New sample draws other ones. In bmm: <code>rpsychometric_function()</code>, in the code under In bmm.</div>
+    <svg id="psy-across" role="img" aria-label="Expected proportion of positive responses at seven intensities with a band of plus and minus two standard deviations for 10, 40 and 160 trials per level"></svg>
+    <div class="ex-legend"><span style="color:#9b4475">◆ 10</span>, <span style="color:#007353">■ 40</span>, <span style="color:#b04a00">▲ 160</span> trials per level, expected ± 2 SD. Black dot: the sample.</div>
+    <div class="ex-legend ex-sim-text" id="psy-sim-text" hidden></div>
+  </section>
+</div>
+```
+
+## What the model says
+
+The psychometric function gives the probability of a positive response ("yes", "correct", "longer") at a
+stimulus intensity $x$. A trial is either a lapse, with probability `lapse` $= \lambda$, on which the observer does
+not attend and answers at the guess rate `guess` $= \gamma$ whatever the intensity, or an attended trial. On an
+attended trial the sigmoid $F$ rises from 0 to 1 with intensity. Written out, the probability of a positive response is
+
+$$
+\psi(x) = \gamma + (1 - \gamma)(1 - \lambda)\, F(z), \qquad z = z_{\text{mid}} + z_{\text{span}}\,\frac{x - \text{midpoint}}{\text{width}} .
+$$
+
+Read it as a detection story: with probability $(1 - \lambda) F(z)$ the observer detects the stimulus and responds
+positively, otherwise the response is a guess, positive with probability $\gamma$. At low intensity $F$ is near 0
+and $\psi$ is $\gamma$; at high intensity $F$ is near 1 and $\psi$ is $1 - \lambda(1 - \gamma)$.
+
+$F$ is the distribution function of one of four standard distributions (the evidence distributions of the
+[signal detection pages](sdt_yn.qmd)); $z_{\text{mid}}$ and $z_{\text{span}}$ are fixed by that distribution, so
+that `midpoint` is the intensity where $F = 0.5$ and `width` the distance from $F = 0.05$ to $F = 0.95$
+(the definition bmm cites [Schütt et al., 2016](https://doi.org/10.1016/j.visres.2016.02.002) for). The table is bmm's own construction:
+$z_{\text{mid}}$ is the value of $z$ where $F = 0.5$, and $z_{\text{span}}$ the distance in $z$ from $F = 0.05$ to
+$F = 0.95$. The values are
+
+| `sigmoid` | $F(z)$ | $z$ is built from | $z_{\text{mid}}$ | $z_{\text{span}}$ |
+|---|---|---|---|---|
+| `normal` | $\Phi(z)$ | $x - \text{midpoint}$ | 0 | 3.2897 |
+| `logistic` | $1 / (1 + e^{-z})$ | $x - \text{midpoint}$ | 0 | 5.8889 |
+| `gumbel_min` | $1 - \exp(-e^{z})$ | $x - \text{midpoint}$ | −0.3665 | 4.0674 |
+| `gumbel_max` | $\exp(-e^{-z})$ | $x - \text{midpoint}$ | 0.3665 | 4.0674 |
+| `weibull` | as `gumbel_min` | $\log x - \log(\text{midpoint})$ | −0.3665 | 4.0674 |
+| `lognormal` | as `normal` | $\log x - \log(\text{midpoint})$ | 0 | 3.2897 |
+| `loglogistic` | as `logistic` | $\log x - \log(\text{midpoint})$ | 0 | 5.8889 |
+
+The last three apply the same $F$ as the sigmoid named in their row to the logarithm of the intensity, so they need
+positive intensities and `width` is in log units. With the page's start values (`normal`, `midpoint` 0.5, `width` 0.5),
+an intensity of 0.75 gives $z = 0 + 3.2897 \times 0.25 / 0.5 = 1.645$ and $F = 0.95$. $\Phi$ is the standard normal
+distribution function; $z_{\text{span}}$ is $2 \times 1.6449$ for `normal`, $2 \ln 19$ for `logistic` and
+$\ln(-\ln 0.05) - \ln(-\ln 0.95)$ for the Gumbel distributions, and $z_{\text{mid}}$ is $\ln(\ln 2)$ for
+`gumbel_min` and $-\ln(\ln 2)$ for `gumbel_max`. A row of data holds the number of positive responses out of
+`n_trials` trials at one intensity, a binomial with probability $\psi(x)$. bmm's documentation cites
+[Wichmann & Hill (2001)](https://doi.org/10.3758/BF03194544) and Schütt et al. (2016) for the model.
+
+## The task
+
+One trial presents a stimulus at an intensity, a contrast, a loudness or a stimulus difference, and the observer
+responds. In a yes/no task the response is whether the stimulus was there, and `guess` is the rate of yes
+responses at an intensity too weak to see. In a forced-choice task the stimulus is in one of `m` intervals or
+locations and the observer picks one; `guess` is then fixed at 1 / `m` (0.5 for 2AFC), which is why
+`psychometric_function()` takes `guess = 0.5` or `guess = 1 / m` as a number, and estimates it only where
+it is left out. `lapse` can be fixed the same way, `lapse = 0`. Data come as one row per trial (a 0/1 response,
+which needs no `n_trials`) or as counts of positive responses out of `n_trials` at each intensity; both give the
+same likelihood, because the counts are the sum of the trials. The stimulus intensity is a column of the data
+(`intensity`), and the likelihood is evaluated row by row at it.
+
+## Explore
+
+The top panel draws a trial and reads off the threshold: the intensity where $\psi$ reaches the target P, with
+the slope of the curve there, as `psychometric_threshold()` returns them. The target starts at 0.75 in forced
+choice and 0.5 in yes/no. Where the target lies outside the two asymptotes, no intensity reaches it and the page
+says "undefined", as bmm does. `midpoint` is not the threshold: $F = 0.5$ is $\psi = 0.75$ in 2AFC without
+lapses, and $\psi = 0.5$ in yes/no only without guessing and lapses; any `guess` or `lapse` moves it. The curve in the middle panel
+shows $\psi$ (blue) over the sigmoid $F$ alone (dashed), the asymptotes `guess` and 1 − `lapse` (1 − `guess`)
+(dotted), the midpoint and the width. bmm's `lapse` is the share of lapse trials. The lapse rate of Wichmann and Hill (2001), and of psignifit and Palamedes, is the
+distance of the upper asymptote from 1, `lapse` (1 − `guess`) here, half of bmm's `lapse` in 2AFC; the readout gives it as the
+Wichmann–Hill lapse.
+
+bmm scales its default priors for `midpoint` and `width` to the range of the data's intensities, so there is no
+single range from the model specification. The page assumes intensities from 0 to 1 (0.01 to 1 on the log axis
+for `weibull`, `lognormal` and `loglogistic`) and takes the sliders' ranges from the priors bmm sets for data
+that span them: `midpoint` ~ normal(0.5, 0.5), log `width` ~ normal(−0.693, 1), and on the log axis log
+`midpoint` ~ normal(−2.3, 2.3), log `width` ~ normal(0.834, 1). `lapse` and `guess` have logit-normal priors, normal(−3, 1.3). Each slider spans its
+prior mean ± 3 SD on the link scale of the parameter (`width` and the log-scale `midpoint` on the log scale, `lapse`
+and `guess` on the logit scale; the boxes show the values) and starts at the mean. These are bmm's default priors; for
+data on other intensities bmm's priors scale with the range, and the page's do not. The `midpoint` slider reaches beyond the 0 to 1 axis, where the curve leaves the plot.
+
+## Across task settings
+
+The stimulus intensity is the design axis of this model. It enters the likelihood row by row, and the curve against
+intensity in the middle panel is the prediction across it, with the parameters held fixed. `n_trials` does not
+change the expected proportion at an intensity; it sets only the binomial spread around it. The guess rate is a
+property of the task (1 / `m` in m-AFC, estimated in yes/no), and there is no set-size-like setting. The last
+panel shows what a method-of-constant-stimuli design would produce: seven intensities, evenly spaced over the axis
+(in log steps on the log axis), with the expected proportion and a band of ± 2 SD at 10, 40 and 160 trials per
+level. The band narrows with the square root of `n_trials` and is widest where $\psi$ is near 0.5; it is zero
+at an asymptote of 0 or 1. With simulate on, the black dots are one sample of the chosen size.
+
+## In bmm
+
+```{=html}
+<div class="ex-widget">
+  <pre class="ex-code" id="psy-code"></pre>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="psy-copy">Copy</button>
+</div>
+<script type="module" src="../js/pages/psychometric_function.js"></script>
+```
+
+The code updates with the controls. `psychometric_function()` names the data columns, the sigmoid and a fixed
+`guess`; `bmf()` lists the parameters to estimate, with `guess ~ 1` in yes/no; `dpsychometric_function()` returns
+the log likelihood of a count of positive responses at one intensity and takes every parameter on its natural
+scale, while `bmm()` estimates `width` on the log scale, `lapse` and `guess` on the logit scale and `midpoint` on
+the log scale for the log-scale sigmoids; the values on that scale are in the comment. `my_data` stands for your
+own data, and fitting runs Stan through brms. `psychometric_threshold()` works on a fit: the page computes the
+closed form behind it. The model is available from bmm 1.5.0; CRAN's 1.4.2 has no `psychometric_function()`, so the code above runs
+on bmm 1.5.0 or later. See the reference pages for
+[`psychometric_function()`](https://venpopov.com/bmm/reference/psychometric_function.html),
+[`dpsychometric_function()`](https://venpopov.com/bmm/reference/psychometric_function_dist.html) and
+[`psychometric_threshold()`](https://venpopov.com/bmm/reference/psychometric_threshold.html).

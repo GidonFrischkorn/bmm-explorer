@@ -97,3 +97,8 @@ export const ynSample = (rates, us) => splitTrials(us).map((half, s) => shareBel
 export const ratingSample = (probs, us) => splitTrials(us).map((half, s) => categoricalShares(probs[s], half));
 // m-AFC: the proportion correct.
 export const mafcSample = (pc, us) => shareBelow(pc, us);
+
+// Psychometric function: the proportion of positive responses at each level of a constant-stimuli design. The uniforms
+// are dealt to the levels in turn, so a larger sample keeps the trials of a smaller one at every level; a level's trial is
+// positive when its uniform falls below that level's probability, probs[k], and the sample is a binomial of its own n.
+export const levelSample = (probs, us) => probs.map((p, k) => shareBelow(p, us.filter((_, i) => i % probs.length === k)));
