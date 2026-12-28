@@ -57,6 +57,7 @@ website:
           - models/mixture2p.qmd
           - models/mixture3p.qmd
           - models/sdm.qmd
+          - models/tcc.qmd
       - section: "Signal detection"
         contents:
           - models/sdt_yn.qmd
@@ -67,6 +68,7 @@ website:
       - section: "Response times"
         contents:
           - models/ezdm.qmd
+          - models/ezcdm.qmd
           - models/cswald.qmd
           - models/ddm.qmd
   page-footer:

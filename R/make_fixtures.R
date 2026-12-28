@@ -779,6 +779,271 @@ if (has_since("link_transform", "1.4.1")) {
   write_fx("links", cells)
 } else cat("links skipped: this bmm lacks link_transform()\n")
 
+# --- circmix: capacity versions and variable precision (bmm 1.5.0) ----------------------------------------------------
+# dmixture2p(), dmixture3p() and dimm() with tau, version, K, set_size and ptarget, and the helpers they are built on
+# (R/helpers-circmix.R), written to circmix.json only, so that CRAN's circular.json keeps its cells. Page ranges are
+# bmm's default priors on the link scale, location +- 3 scale: kappa exp(-1) to exp(5), tau exp(-3) to exp(3), K exp(-0.5)
+# to exp(2.5); the cells marked "stress" go beyond them (kappa to 1e4, tau 1e-6 to 1e4, the limits tau Inf and kappa 0)
+# where bmm's grids change scheme or its own tests probe it. bmm's kappa table (2001 nodes) is written out whole, so a
+# port that builds its own table is compared node for node, and kappa(J), J(kappa) and the two grid schemes are
+# compared on their own before any density is.
+if (has_since(".circmix_vp_ld", "1.5.0")) {
+  ns <- asNamespace("bmm")
+  circ <- function(nm) get(nm, ns)
+  src <- basename(find.package("bmm"))
+  xc <- sort(unique(c(seq(-pi, pi, length.out = 33), 0, 2, -1.5, 0.5, 1, -2.5)))
+  cells <- list()
+  add <- function(group, fn, args) {
+    logd <- do.call(get(fn, ns), c(list(x = xc), args, list(log = TRUE)))
+    cells[[length(cells) + 1]] <<- list(fn = fn, group = group, args = args, logd = logd)
+  }
+  # helpers on their own
+  tab <- circ(".circmix_kappa_table")()
+  cells[[1]] <- list(fn = "kappa_table", group = "table", args = list(), logkappa = tab$logkappa, dlogkappa = tab$dlogkappa,
+                     logJ_min = tab$logJ_min, dlogJ = tab$dlogJ)
+  Jv <- c(1e-300, 1e-12, 1e-9, 1e-6, 1e-5, 1.0000001e-5, 1e-3, 0.01, 0.1, 0.5, 1, 1.9999, 2, 2.0001, 3.7, 10, 40, 100, 1e3, 1e4, 9.9999e4,
+          1e5, 1.0001e5, 1e6, 1e9)
+  cells[[length(cells) + 1]] <- list(fn = "circmix_kappa", group = "table", args = list(), J = Jv, kappa = circ(".circmix_kappa")(Jv))
+  kv <- c(1e-6, 0.01, 0.1, 0.37, 1, 2.5, 5, 10, 24.9, 25.1, 50, 100, 148, 500, 999, 1001, 1999, 2001, 1e4, 1e5, 1e6)
+  cells[[length(cells) + 1]] <- list(fn = "circmix_J", group = "table", args = list(), kappa = kv, J = circ(".circmix_J")(kv),
+                                     A = circ(".circmix_A")(kv), log_i0_scaled = circ(".circmix_log_besselI0_scaled")(kv))
+  # the two grid schemes, one component at a time: cos_d from the item to the far side, shapes either side of 2
+  nodes <- 81L
+  comp <- expand.grid(cos_d = c(1, 0.8, 0, -0.5, -1), shape = c(0.05, 0.5, 1.5, 1.9999, 2, 2.0001, 3, 7, 25, 100, 1e3, 1e4),
+                      tau = c(0.05, 0.5, 3, 20))
+  comp$logint <- circ(".circmix_vp_component")(comp$cos_d, comp$shape, comp$tau, nodes, tab)
+  cells[[length(cells) + 1]] <- list(fn = "vp_component", group = "table", args = list(nodes = nodes), cos_d = comp$cos_d,
+                                     shape = comp$shape, tau = comp$tau, logint = comp$logint)
+
+  # a kappa whose gamma shape is `shape` at this tau: J(kappa) = shape * tau
+  kappa_at_shape <- function(shape, tau) circ(".circmix_kappa")(shape * tau)
+
+  # --- mixture2p ---
+  taus <- c(0, 0.05, 0.5, 3, 20)
+  for (tau in taus) for (kappa in c(0.37, 5, 20, 148)) for (p_mem in c(0.6, 1)) if (!(p_mem == 1 && kappa %in% c(0.37, 20)))
+    add("page", "dmixture2p", list(mu = 0.3, kappa = kappa, p_mem = p_mem, tau = tau))
+  for (ver in c("slot", "slot_averaging")) for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60))
+    for (cfg in list(c(K = 3, set_size = 1), c(K = 3, set_size = 2), c(K = 3, set_size = 3), c(K = 3, set_size = 4), c(K = 3, set_size = 6),
+                     c(K = 3, set_size = 8), c(K = 0.6, set_size = 1), c(K = 0.6, set_size = 4), c(K = 2.5, set_size = 3),
+                     c(K = 12.2, set_size = 2), c(K = 12.2, set_size = 5), c(K = 4, set_size = 2), c(K = 4, set_size = 4), c(K = 4, set_size = 8),
+                     c(K = 5, set_size = 8), c(K = 1.5, set_size = 8)))
+      if (tau == 0.3 || kappa == 8 || cfg[["set_size"]] %in% c(1, 3, 8))
+        add("page", "dmixture2p", list(mu = -0.4, kappa = kappa, tau = tau, K = cfg[["K"]], set_size = cfg[["set_size"]], version = ver))
+  # shapes at the switch (J(kappa) = 2 tau, either side), the simple version
+  for (tau in c(0.05, 0.5, 3, 20)) for (f in c(1 - 1e-7, 1, 1 + 1e-7))
+    add("page", "dmixture2p", list(mu = 0, kappa = kappa_at_shape(2 * f, tau), p_mem = 0.7, tau = tau))
+  # a smaller number of nodes
+  for (nd in c(41L, 121L)) add("page", "dmixture2p", list(mu = 0, kappa = 6, p_mem = 0.7, tau = 1.2, vp_nodes = nd))
+  # stress
+  for (tau in c(1e-6, 1e-3, 100, 1e4, 1e6, 1e300, Inf)) for (kappa in c(0.37, 5, 148, 1000, 1e4))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, p_mem = 0.7, tau = tau))
+  for (kappa in c(0, 1e-8, 1e-3)) for (tau in c(0.05, 1, 20))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, p_mem = 0.7, tau = tau))
+  for (ver in c("slot", "slot_averaging")) for (tau in c(1e-3, 50)) for (kappa in c(3, 500))
+    add("stress", "dmixture2p", list(mu = 0, kappa = kappa, tau = tau, K = 4, set_size = 3, version = ver))
+  add("stress", "dmixture2p", list(mu = 0, kappa = 5, p_mem = 0, tau = 1))
+  add("stress", "dmixture2p", list(mu = 0, kappa = 5, tau = 1, K = 4, set_size = 4, version = "slot"))
+
+  # --- mixture3p ---
+  mus <- list(`1` = 0, `2` = c(0, 1), `3` = c(0, 2, -1.5), `5` = c(0, .5, -.5, 3, -3), `8` = equi(8)$mu)
+  mu4 <- c(0, 1, 2, -2)
+  for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60)) for (m in mus)
+    add("page", "dmixture3p", list(mu = m, kappa = kappa, p_mem = 0.6, p_nt = 0.25, tau = tau))
+  add("page", "dmixture3p", list(mu = mus[["3"]], kappa = 8, p_mem = 0.9, p_nt = 0.1, tau = 2))      # no guessing
+  add("page", "dmixture3p", list(mu = mus[["3"]], kappa = 8, p_mem = 0, p_nt = 0, tau = 2))          # guessing only
+  for (ver in c("slot", "slot_averaging")) for (tau in c(0, 0.3, 4)) for (kappa in c(1, 8, 60)) for (m in mus)
+    for (pt in c(0.2, 0.75, 1)) if (pt == 0.75 || tau == 0.3 && kappa == 8)
+      for (K in c(1.5, 3, 6)) if (K == 3 || (pt == 0.75 && tau == 0.3))
+        add("page", "dmixture3p", list(mu = m, kappa = kappa, tau = tau, K = K, ptarget = pt, version = ver))
+  add("page", "dmixture3p", list(mu = mus[["8"]], kappa = 8, tau = 1, K = 4, ptarget = 0.75, version = "slot_averaging"))
+  add("page", "dmixture3p", list(mu = mu4, kappa = 8, tau = 1, K = 4, ptarget = 0.75, version = "slot_averaging"))
+  for (tau in c(1e-3, 100, Inf)) for (kappa in c(0.37, 148, 1000))
+    add("stress", "dmixture3p", list(mu = mus[["3"]], kappa = kappa, p_mem = 0.6, p_nt = 0.2, tau = tau))
+
+  # --- imm ---
+  istart <- list(c = 1, a = 1, b = 1, s = 1)
+  for (n in c(1, 2, 4, 8)) for (tau in c(0, 0.05, 0.5, 5)) for (kappa in c(0.37, 7.39, 148))
+    add("page", "dimm", c(equi(n), istart, list(kappa = kappa, tau = tau)))
+  for (tau in c(0.3, 4)) {
+    add("page", "dimm", c(spaced(8, .5), istart, list(kappa = 8, tau = tau)))
+    for (p in list(list(c = 20.1, a = .0498, s = 20.1), list(c = .0498, a = 20.1, s = .0498), list(c = 5, a = 2, s = 2), list(c = 0, a = 1, s = 1),
+                   list(c = 1, a = 0, s = 1), list(c = 1, a = 1, s = 0), list(b = 0), list(b = 5)))
+      add("page", "dimm", c(equi(8), modifyList(c(istart, list(kappa = 8, tau = tau)), p)))
+  }
+  for (tau in c(1e-3, 100, Inf)) for (kappa in c(0.37, 148, 1000))
+    add("stress", "dimm", c(equi(4), istart, list(kappa = kappa, tau = tau)))
+
+  write_fx("circmix", cells, extra = list(x = xc, bmm_source = paste0("origin/develop@", sub("^develop-", "", src))))
+
+  # Simulated data on the same pages (E9) with variable precision and the capacity versions: the expected statistics by
+  # integrate() over develop's d*() and the statistics of 1e5 draws from its r*(), as simulate.json does, cells numbered
+  # from seed 537 (simulate.json uses 438 to 462).
+  sim_specs <- list(
+    list("mixture2p", list(mu = 0, kappa = 8, p_mem = .7, tau = 1)),
+    list("mixture2p", list(mu = 0, kappa = 148, p_mem = .9, tau = 20)),
+    list("mixture2p", list(mu = 0, kappa = .5, p_mem = .6, tau = .05)),
+    list("mixture2p", list(mu = 0, kappa = 8, K = 2.7, set_size = 4, tau = 0, version = "slot")),
+    list("mixture2p", list(mu = 0, kappa = 8, K = 2.7, set_size = 2, tau = 1, version = "slot_averaging")),
+    list("mixture2p", list(mu = 0, kappa = 20, K = 6, set_size = 8, tau = 0, version = "slot_averaging")),
+    list("mixture3p", list(mu = c(0, 2, -1.5), kappa = 8, p_mem = .5, p_nt = .3, tau = 1)),
+    list("mixture3p", list(mu = c(0, 1, 2, -2), kappa = 8, K = 3, ptarget = .75, tau = .3, version = "slot")),
+    list("mixture3p", list(mu = c(0, .5, -.5, 3, -3), kappa = 20, K = 4, ptarget = .6, tau = 1, version = "slot_averaging")),
+    list("imm", c(equi(4), istart, list(kappa = 8, tau = 1))),
+    list("imm", c(equi(8), list(c = 5, a = 2, b = 1, s = 2, kappa = 30, tau = 5)))
+  )
+  sim_cells <- Map(function(sp, i) sim_cell(sp[[1]], sp[[2]], 537 + i), sim_specs, seq_along(sim_specs))
+  write_fx("simulate_circmix", unname(sim_cells), extra = list(bmm_source = paste0("origin/develop@", sub("^develop-", "", src))))
+} else cat("circmix skipped: this bmm lacks the capacity versions and variable precision\n")
+
+# --- tcc ---------------------------------------------------------------------
+# Target confusability competition (tcc(), from bmm 1.5.0): tcc_similarity() and dtcc(). Every cell carries the
+# similarity vector bmm built (the density cells are tested on it, so a miss in the shape does not hide a miss in the
+# density) plus shape, kappa and n_options to rebuild it in JS. logp[[j]] is dtcc(log = TRUE) at the distance classes
+# 0, 1, ..., n_options / 2 for d[j]: the density depends on the error only through its distance class, so this holds
+# every value dtcc() can return for the cell. bmm integrates on a 120-node Gauss-Legendre rule (.gl_rule(120)); the
+# JS port runs on the same rule, whose nodes are written once as the first cell. bmm_source names the branch and
+# commit the cells come from (set BMM_FIXTURE_SOURCE; the dev runner leaves it empty).
+if (has_since("dtcc", "1.5.0")) {
+  cells <- list()
+  gl <- bmm:::.gl_rule(bmm:::.tcc_gl_nodes)
+  cells[[1]] <- list(fn = ".gl_rule", args = list(n = bmm:::.tcc_gl_nodes), nodes = gl$nodes, weights = gl$weights)
+  # tcc_similarity(): both shapes, kappa from near 0 to far past the default prior's range, several wheel sizes
+  for (shape in c("vonmises", "laplace")) for (n_opt in c(360, 180, 60, 12, 4)) {
+    kappas <- if (n_opt == 360) c(1e-9, 0.01, 0.3, 1, 2.5, 8, 20, 1 / deg2rad(20), 1 / deg2rad(1), 148, 500) else c(0.01, 1, 8, 60)
+    for (k in kappas)
+      cells[[length(cells) + 1]] <- list(fn = "tcc_similarity", args = list(shape = shape, kappa = k, n_options = n_opt),
+        similarity = tcc_similarity(shape, kappa = k, n_options = n_opt))
+  }
+  # dtcc() at every distance class
+  d_grid <- c(-1.5, 0, 0.05, 0.37, 1, 2, 4, 8, 12, 30, 40)
+  dens_cell <- function(sim, d, n_opt, shape = NULL, kappa = NULL, label = NULL) {
+    x <- 2 * pi * (0:(n_opt / 2)) / n_opt
+    lp <- lapply(d, function(v) dtcc(x, d = v, similarity = sim, n_options = n_opt, log = TRUE))
+    # the density is symmetric in the error: the left side agrees with the right
+    stopifnot(identical(dtcc(-x[-1], d = d[2], similarity = sim, n_options = n_opt, log = TRUE), lp[[2]][-1]))
+    list(fn = "dtcc", args = list(shape = if (is.null(shape)) NA else shape, kappa = if (is.null(kappa)) NA else kappa,
+                          n_options = n_opt, similarity = sim, d = d, label = if (is.null(label)) NA else label),
+         logp = lp)
+  }
+  for (shape in c("vonmises", "laplace")) {
+    for (k in c(0.3, 2.5, 8, 20, 60)) {
+      f <- tcc_similarity(shape, kappa = k)
+      cells[[length(cells) + 1]] <- dens_cell(f, d_grid, 360, shape, k)
+    }
+    for (n_opt in c(180, 60, 12, 4)) for (k in c(1, 8)) {
+      f <- tcc_similarity(shape, kappa = k, n_options = n_opt)
+      cells[[length(cells) + 1]] <- dens_cell(f, d_grid, n_opt, shape, k)
+    }
+  }
+  # the example similarity of bmm's help page, and sharp ones: kappa 1/deg2rad(1) (a 1-degree Laplace) and
+  # exp(-(0:180)) - exp(-180), where a far option's integrand peaks below the window's former lower end
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("laplace", kappa = 1 / deg2rad(20)), d_grid, 360, "laplace", 1 / deg2rad(20))
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("laplace", kappa = 1 / deg2rad(1)), d_grid, 360, "laplace", 1 / deg2rad(1))
+  cells[[length(cells) + 1]] <- dens_cell(exp(-(0:180)) - exp(-180), c(0.37, 2, 12, 30), 360, label = "sharp")
+  cells[[length(cells) + 1]] <- dens_cell(tcc_similarity("vonmises", kappa = 500), c(0.37, 2, 12, 30), 360, "vonmises", 500)
+  # measured-looking similarities that are not a parametric shape: non-monotone, with a plateau, with zeros
+  cells[[length(cells) + 1]] <- dens_cell(pmax(0, cos(pi * (0:180) / 180 * 1.5)) * exp(-(0:180) / 90) / 1, d_grid, 360, label = "cos ripple")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, 0.5, 0), d_grid, 4, label = "n_options 4")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, 0.8, 0.8, 0.1), d_grid, 6, label = "plateau")
+  cells[[length(cells) + 1]] <- dens_cell(c(1, rep(0, 180)), d_grid, 360, label = "similarity 0 away from the target")
+  cells[[length(cells) + 1]] <- dens_cell(rep(1, 181), c(0, 1, 5), 360, label = "similarity 1 everywhere")
+  # the response error to distance class mapping, in radians: the edges of a bin (half-way values), +-pi in one bin,
+  # errors beyond +-pi (bmm bins them modulo n_options), 0.4 bins, and the vectorised d of dtcc()
+  f <- tcc_similarity("laplace", kappa = 1 / deg2rad(20))
+  bin <- 2 * pi / 360
+  xe <- c(0, 0.4 * bin, 0.5 * bin, 0.5000001 * bin, -0.5 * bin, -0.5000001 * bin, 1, -1, pi, -pi, pi - 0.4 * bin, pi - 0.6 * bin,
+          -pi + 0.4 * bin, 2 * pi, -2 * pi, 3 * pi / 2, 90.4 * bin, -179.5 * bin, 179.5 * bin, 179.5000001 * bin)
+  ed <- c(2, 0.5, 8, 2, 2, 0, 1, 3, 2, 2, 2, 2, 2, 0.37, 2, 12, 4, 4, 4, 4)
+  cells[[length(cells) + 1]] <- list(fn = "dtcc_x", args = list(x = xe, d = ed, n_options = 360, similarity = f),
+    logd = dtcc(xe, d = ed, similarity = f, n_options = 360, log = TRUE),
+    bin = bmm:::.tcc_bin(xe, 360, "radians"))
+  xe2 <- c(0, 0.3 * 2 * pi / 12, 0.5 * 2 * pi / 12, 2 * pi * 5 / 12, 2 * pi * 6 / 12, -2 * pi * 6 / 12)
+  f12 <- tcc_similarity("vonmises", kappa = 2, n_options = 12)
+  cells[[length(cells) + 1]] <- list(fn = "dtcc_x", args = list(x = xe2, d = 1.5, n_options = 12, similarity = f12),
+    logd = dtcc(xe2, d = 1.5, similarity = f12, n_options = 12, log = TRUE), bin = bmm:::.tcc_bin(xe2, 12, "radians"))
+  # integer units: .tcc_bin(units = "bins") reduces modulo n_options onto (-n_options / 2, n_options / 2]
+  bi <- c(0, 1, -1, 179, 180, 181, -180, -181, 360, 541, -540, 3600)
+  cells[[length(cells) + 1]] <- list(fn = ".tcc_bin_units", args = list(x = bi, n_options = 360),
+    bin = bmm:::.tcc_bin(bi, 360, "bins"))
+  write_fx("tcc", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "")))
+} else cat("tcc skipped: this bmm lacks dtcc()\n")
+
+# --- tcc_counts --------------------------------------------------------------
+# The count sampler of the tcc page held to rtcc(): per cell the probability of each distance class 0, ..., n_options / 2
+# (dtcc(), exp of the log probability of one option) and bmm's sample of 1e5 trials as shares of each class (|offset| in
+# options, a trial at distance k, 0 < k < n_options / 2, falls on either side). seed is set before rtcc().
+if (has_since("rtcc", "1.5.0")) {
+  cnt_n <- 1e5
+  cells <- list()
+  for (g in list(list(shape = "laplace", kappa = 1 / deg2rad(20), n_options = 360, d = 2),
+                 list(shape = "vonmises", kappa = 8, n_options = 360, d = exp(.5)),
+                 list(shape = "laplace", kappa = 2.86, n_options = 180, d = 0.5),
+                 list(shape = "vonmises", kappa = 3, n_options = 72, d = 5),
+                 list(shape = "laplace", kappa = 1, n_options = 36, d = 12),
+                 list(shape = "vonmises", kappa = 2, n_options = 12, d = 1.5))) {
+    seed <- 5900 + length(cells) + 1
+    f <- tcc_similarity(g$shape, kappa = g$kappa, n_options = g$n_options)
+    half <- g$n_options / 2
+    x <- 2 * pi * (0:half) / g$n_options
+    probs <- dtcc(x, d = g$d, similarity = f, n_options = g$n_options)
+    set.seed(seed)
+    y <- rtcc(cnt_n, d = g$d, similarity = f, n_options = g$n_options)
+    k <- abs(round(y * g$n_options / (2 * pi)))
+    p <- tabulate(k + 1, nbins = half + 1) / cnt_n
+    cells[[length(cells) + 1]] <- list(fn = "tcc", seed = seed, n = cnt_n, args = g, probs = probs, p = p)
+  }
+  write_fx("tcc_counts", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "")))
+} else cat("tcc_counts skipped: this bmm lacks rtcc()\n")
+
+# --- ezcdm -------------------------------------------------------------------
+# The EZ circular diffusion model (bmm 1.5.0): .ezcdm_moments() (the von Mises concentration, log I0, R = I1 / I0 and the
+# moments of the response time, in bmm's four regimes: kappa below 0.01, below 0.25, 0.25 to 100, above 100, and the
+# switch to bmm's own large-kappa expansion above 1000), the Bessel functions the port rebuilds
+# (besselI(expon.scaled = TRUE)), the angle summaries' variances through I2 / I0, and dezcdm(). Sliders: drift
+# exp(0.5 +- 3), bound exp(0.5 +- 3), ndt exp(-1.5 +- 1.5) from bmm's default priors; the grids reach beyond them.
+if (has_since("dezcdm", "1.5.0")) {
+  cells <- list()
+  ezcdm_kappa <- c(1e-6, 1e-4, .005, .0099, .0101, .1, .2499, .2501, .5, 1, 2, 5, 10, 30, 31, 99.9, 100.1, 150, 500, 999, 1001,
+                   1100, 1e4)
+  for (b in c(.0498, .5, 1.65, 20.1)) for (ndt in c(.0498, .3, 1)) {
+    m <- bmm:::.ezcdm_moments(ezcdm_kappa / b, b, ndt)
+    cells[[length(cells) + 1]] <- list(fn = "ezcdm_moments", args = list(drift = ezcdm_kappa / b, bound = b, ndt = ndt),
+      moments = m[c("kappa", "log_I0", "R", "MRT", "VRT", "k3", "k4")])
+  }
+  # drifts of the page's own range at three bounds, the slider corners included
+  ezcdm_drift <- c(.0821, .2, .5, 1, 1.65, 3, 10, 33.1)
+  for (b in c(.0498, 1, 20.1)) {
+    m <- bmm:::.ezcdm_moments(ezcdm_drift, b, .3)
+    cells[[length(cells) + 1]] <- list(fn = "ezcdm_moments", args = list(drift = ezcdm_drift, bound = b, ndt = .3),
+      moments = m[c("kappa", "log_I0", "R", "MRT", "VRT", "k3", "k4")])
+  }
+  # the scaled Bessel functions at and around the port's switch (k = 30), up to 1e4 (besselI() returns 0 from 1e5 on, which
+  # is why bmm switches to its own expansion above 1000)
+  bk <- c(1e-10, 1e-3, .1, .5, 1, 2, 5, 10, 20, 29.99, 30, 30.01, 31, 50, 100, 300, 700, 1e3, 1e4)
+  cells[[length(cells) + 1]] <- list(fn = "ezcdm_bessel", args = list(kappa = bk),
+    i0 = besselI(bk, 0, expon.scaled = TRUE), i1 = besselI(bk, 1, expon.scaled = TRUE), i2 = besselI(bk, 2, expon.scaled = TRUE))
+  # dezcdm(): both versions (they differ in the drift angle only: 3par fixes it at 0), trial counts from 3 to 500,
+  # observed statistics at the expected values and away from them, var_angle at 0 and 1, mean_angle on both sides of
+  # the drift angle and at +-pi, observed var_rt and mean_rt far from the expected ones.
+  ezcdm_par <- list(c(.5, 1, .3, 0), c(.0821, 20.1, .0498, 0), c(33.1, .0498, 1, 0), c(1.65, 1.65, .3, 0),
+                    c(.2, .5, .1, 0), c(3, 1, .2, 0), c(10, 3, .3, 0), c(.0821, .0498, .05, 0), c(33.1, 20.1, 1, 0))
+  ezcdm_par4 <- list(c(.5, 1, .3, 1.2), c(2, 1.5, .3, -2.9), c(.0821, 5, .1, 2.5), c(1.65, 1.65, .3, .3), c(10, 3, .5, -.7))
+  n_trials <- c(3, 3, 20, 100, 100, 500, 500, 100)
+  var_angle <- function(R) c(1 - R, 0, 1, .5, 1 - R, 1 - R * .9, 1 - R, .02)
+  for (ver in c("3par", "4par")) for (p in if (ver == "3par") ezcdm_par else ezcdm_par4) {
+    m <- bmm:::.ezcdm_moments(p[1], p[2], p[3])
+    mean_angle <- p[4] + c(0, .5, -.3, pi - p[4], 0, .1, -.05, 3)
+    mean_angle <- ifelse(mean_angle > pi, mean_angle - 2 * pi, mean_angle)
+    mean_rt <- m$MRT + sqrt(m$VRT / n_trials) * c(0, 1, -1, 0, 3, .5, 0, -6)
+    var_rt <- m$VRT * c(1, .8, 1.3, 1, 2.5, 1, .5, 1)
+    va <- var_angle(m$R)
+    cells[[length(cells) + 1]] <- list(fn = "dezcdm", args = list(mean_angle = mean_angle, var_angle = va, mean_rt = mean_rt,
+      var_rt = var_rt, n_trials = n_trials, drift = p[1], bound = p[2], ndt = p[3], driftangle = p[4], version = ver),
+      logd = dezcdm(mean_angle, va, mean_rt, var_rt, n_trials, p[1], p[2], p[3], driftangle = p[4], log = TRUE))
+  }
+  write_fx("ezcdm", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "bmm develop")))
+} else cat("ezcdm      skipped: this bmm lacks dezcdm()\n")
+
 # --- psychometric (bmm 1.5.0) ---------------------------------------------------
 # dpsychometric_function() and the closed form behind psychometric_threshold(), all seven sigmoids. Each density cell is
 # one parameter set with flat parallel vectors intensity, x (positive responses) and logd, log = TRUE. Kept apart from

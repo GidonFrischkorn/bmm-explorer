@@ -31,7 +31,7 @@ Three conventions follow from it. Names and defaults are bmm's, as its reference
 (<https://venpopov.com/bmm/reference/>) list them. A density takes the arguments of its `d*()` function
 (`mu`, `kappa` and `p_mem` for `dmixture2p()`). The bmm call takes the arguments of the model's
 constructor (`resp_cats`, `num_options` and `choice_rule` for `m3()`) and the parameters its reference page
-lists, which can differ from the density's: `mixture2p()` lists `mu1`, `kappa` and `thetat`, the logit of
+lists, which can differ from the density's: `mixture2p()` lists `mu`, `kappa` and `thetat`, the logit of
 `p_mem`. A page shows the bmm call that matches the current slider values. There are no dependencies: no
 npm packages, and no scripts from a CDN except what Quarto loads itself.
 
@@ -72,7 +72,7 @@ and of `sdt_ranking` with normal noise (0 on the log scale, a ratio of 1), and `
 always fixes at 1, so it has no prior and its slider runs from 0 to 5. For such a parameter the recipe prints
 the fixed value (`constant(0)` for `sdratio` once `dist = "normal"` is added to the `sdt_ranking()` call above); name it in
 the formula, `bmf(d ~ 1, sdratio ~ 1)`, and it prints the prior instead (`normal(0, 0.3)`). A parameter that only shifts the
-prediction gets no slider and stays at its fixed value: the location `mu1` of `mixture2p` moves the
+prediction gets no slider and stays at its fixed value: the location `mu` of `mixture2p` moves the
 density along the circle without changing its shape, so that page holds it at 0. A page that slides a
 parameter bmm fixes names the value bmm fixes it at. The prior means are the starting values and the dashed reference. If a page uses another range or scale, its Explore section says so and says
 why (the `sdm` page does).

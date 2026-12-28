@@ -1,0 +1,170 @@
+---
+title: "EZ Circular Diffusion Model"
+subtitle: "Continuous report, summarised: the circular mean and variance of the response angles, and the mean and variance of the response times"
+model: ezcdm
+page-layout: full
+toc: false
+---
+
+```{=html}
+<div class="ex-dash" id="ezcdm-widget">
+  <section class="ex-panel ex-p-task" aria-label="The task">
+    <div class="ex-panel-title ex-title-row">The task
+      <span class="ex-label"><span class="ex-options" role="radiogroup" aria-label="Model version">
+        <label><input type="radio" name="ezcdm-version" value="3par" checked> 3par</label>
+        <label><input type="radio" name="ezcdm-version" value="4par"> 4par</label>
+      </span><button type="button" class="ex-info" aria-controls="ezcdm-version-info" aria-label="About the model versions">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="ezcdm-version-info" hidden><code>3par</code>: the drift points at the target, <code>driftangle</code> is fixed at 0, and the model has <code>drift</code>, <code>bound</code> and <code>ndt</code>. <code>4par</code>: <code>driftangle</code>, the direction of the drift vector, is free: responses centre on the target plus a constant bias. The likelihood is the same in both; a formula that predicts <code>driftangle</code> makes <code>ezcdm()</code> fit the <code>4par</code> version. In <code>ezcdm()</code>: <code>version</code>.</div>
+    <svg id="ezcdm-task" role="img" aria-label="The disk of the circular diffusion model: the start at the centre, the boundary as a circle, and the drift as a vector from the centre"></svg>
+  </section>
+
+  <div class="ex-p-controls">
+  <section class="ex-panel" aria-label="Task settings">
+    <div class="ex-panel-title">Task settings</div>
+    <div class="ex-controls">
+      <div class="ex-label"><label for="ezcdm-n">n_trials, trials per cell</label><button type="button" class="ex-info" aria-controls="ezcdm-n-info">i</button></div>
+      <div class="ex-info-pop" id="ezcdm-n-info" hidden>Trials in one cell of the design, a participant in a condition (at least 3). It leaves the predicted statistics alone and sets how far the observed ones scatter around them: their variance shrinks with 1 / <code>n_trials</code>. At the start, 100 trials, the ±2 SD band is ±0.06 around the mean cosine of 0.79 and ±0.09 s around the mean response time of 1.01 s; at 25 trials both bands are twice as wide.</div>
+      <input type="range" id="ezcdm-n">
+      <input type="number" id="ezcdm-n-num" aria-label="n_trials">
+    </div>
+  </section>
+
+  <section class="ex-panel" aria-label="Parameters">
+    <div class="ex-panel-title">Parameters</div>
+    <div class="ex-controls">
+      <div class="ex-label"><label for="ezcdm-drift">drift, length of the drift vector</label><button type="button" class="ex-info" aria-controls="ezcdm-drift-info">i</button></div>
+      <div class="ex-info-pop" id="ezcdm-drift-info" hidden>Rate of evidence accumulation, the length of the drift vector, in evidence units per second (the noise is fixed at 1). Together with <code>bound</code> it sets the concentration <code>kappa</code> = <code>bound</code> × <code>drift</code> of the response angles, and it speeds the responses up. At the start, <code>drift</code> = 1.65 gives <code>kappa</code> = 2.72 and a mean response time of 1.01 s; <code>drift</code> = 3.3 gives <code>kappa</code> = 5.4 and 0.67 s.</div>
+      <input type="range" id="ezcdm-drift">
+      <input type="number" id="ezcdm-drift-num" aria-label="drift">
+      <div class="ex-label"><label for="ezcdm-bound">bound, radius of the boundary</label><button type="button" class="ex-info" aria-controls="ezcdm-bound-info">i</button></div>
+      <div class="ex-info-pop" id="ezcdm-bound-info" hidden>Radius of the circular boundary: how much evidence is collected before responding. A larger <code>bound</code> concentrates the response angles (<code>kappa</code> = <code>bound</code> × <code>drift</code>) and slows the responses: speed traded for accuracy. At the start, <code>bound</code> 1.65 → 3.3 raises <code>kappa</code> from 2.72 to 5.4 and the mean response time from 1.01 s to 2.03 s.</div>
+      <input type="range" id="ezcdm-bound">
+      <input type="number" id="ezcdm-bound-num" aria-label="bound">
+      <div class="ex-label"><label for="ezcdm-ndt">ndt, non-decision time (s)</label><button type="button" class="ex-info" aria-controls="ezcdm-ndt-info">i</button></div>
+      <div class="ex-info-pop" id="ezcdm-ndt-info" hidden>Non-decision time in seconds, for encoding the stimulus and executing the response. It adds to the mean response time and leaves the angles and the variance of the response times alone. At the start, 0.22 s of the 1.01 s mean response time is non-decision time, the grey part of the rt row.</div>
+      <input type="range" id="ezcdm-ndt">
+      <input type="number" id="ezcdm-ndt-num" aria-label="ndt">
+      <div class="ex-label ezcdm-4par-only"><label for="ezcdm-driftangle">driftangle, direction of the drift (rad)</label><button type="button" class="ex-info" aria-controls="ezcdm-driftangle-info">i</button></div>
+      <div class="ex-info-pop" id="ezcdm-driftangle-info" hidden>Direction of the drift vector in radians, measured from the target direction (0, to the right in the drawing): the average bias of the responses. The slider spans −3 to 3, the prior's location ± 3 scale, a little less than the full circle from −π (−3.14) to π (3.14); an angle beyond that wraps around to the other side. It moves the circular mean of the responses and leaves the other three statistics alone. In <code>3par</code> it is fixed at 0.</div>
+      <input type="range" id="ezcdm-driftangle" class="ezcdm-4par-only">
+      <input type="number" id="ezcdm-driftangle-num" class="ezcdm-4par-only" aria-label="driftangle">
+      <div class="ex-hint" id="ezcdm-hint"></div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="ezcdm-reset">Reset</button>
+  </section>
+  </div>
+
+  <section class="ex-panel ex-p-bars" aria-label="Predicted summary statistics">
+    <div class="ex-panel-title">Predicted summary statistics</div>
+    <svg id="ezcdm-stats" role="img" aria-label="Predicted density of the response angle, and the mean response time with one standard deviation either side, split into non-decision time and decision time"></svg>
+    <div class="ex-legend">Curve: density of the response angle; solid line: <code>mean_angle</code> = <code>driftangle</code>.
+      Grey: <code>ndt</code>; coloured: mean decision time; whiskers: ±1 SD of the rt, cut off at 0 s.
+      Dashed: <code>mean_angle</code> and <code>mean_rt</code> at the sliders' starting values.</div>
+  </section>
+
+  <section class="ex-panel ex-p-across" aria-label="Across trial counts">
+    <div class="ex-panel-title">Across trial counts</div>
+    <svg id="ezcdm-across" role="img" aria-label="Range of the observed mean cosine of the response angles and of the observed mean response time, plus or minus two standard deviations, against the number of trials per cell"></svg>
+    <div class="ex-legend">Bands: ±2 SD of what one cell of <code>n_trials</code> trials would show, around the
+      prediction (line). Dotted vertical line: the current <code>n_trials</code>.</div>
+  </section>
+</div>
+```
+
+## What the model says
+
+The EZ circular diffusion model ([Qarehdaghi & Amani Rad, 2024](https://doi.org/10.3758/s13423-024-02483-7)) is
+the circular diffusion model of continuous report ([Smith, 2016](https://doi.org/10.1037/rev0000023)) fitted to
+summary statistics instead of single trials. Evidence is a point in a plane. It starts at the centre of a disk and
+drifts with noise, with a drift vector of length `drift` in the direction `driftangle`; the response is made when it
+first reaches the circle of radius `bound`, and the angle at which it reaches the circle is the response angle. The
+response time adds the non-decision time `ndt`, in seconds. `bound` is in evidence units, the units of the noise (which the model fixes at 1), and `drift` in evidence units per second. The model has no
+variability of the parameters across trials.
+
+Two results make it closed-form. The response angle is independent of the decision time and follows a von Mises
+distribution with mean `driftangle` and concentration $\kappa$ = `bound` × `drift`. And the decision time has a
+mean and a variance that depend on $\kappa$ through the ratio of two Bessel functions, $R = I_1(\kappa) / I_0(\kappa)$,
+which is also the expected mean resultant length of the angles. With $v$ = `drift` and $a$ = `bound`,
+
+$$
+\text{mean\_angle} = \texttt{driftangle}, \qquad \text{var\_angle} = 1 - R, \qquad
+\text{mean\_rt} = \texttt{ndt} + \frac{a}{v} R, \qquad
+\text{var\_rt} = \left(\frac{a}{v}\right)^2 \left(R^2 - 1 + \frac{2R}{\kappa}\right).
+$$
+
+Averaged over many cells, `mean_rt`, `var_rt` and the mean cosine of the angles (the panel below) equal these values
+at every `n_trials`, and `mean_angle` is centred on `driftangle`. `var_angle` does not: the sample resultant length
+is biased upward at few trials, so the average of the observed `var_angle` lies below 1 − R (at κ = 2.72 and
+3 trials, 0.15 against 0.21) and approaches it as `n_trials` grows. The *Across trial counts* panel draws the mean
+cosine, which is unbiased, for that reason. The two versions differ in `driftangle`: `3par` fixes it at 0, so responses
+centre on the target; `4par` estimates it.
+
+## The task
+
+One trial is a response on a circle, such as the colour reproduced on a wheel, with the response time recorded. The
+model never sees the trials: it takes, for each cell of the design (a participant in a condition), the number of
+trials `n_trials`, the circular mean `mean_angle` (in radians) and the circular variance `var_angle` (one minus the mean resultant
+length, between 0 and 1) of the response angles, measured from the target: response minus target, so that
+`driftangle` = 0 means responses centred on the target, and the mean `mean_rt` and variance `var_rt` of the response times, in
+seconds. [`ezcdm_summary_stats()`](https://venpopov.com/bmm/articles/bmm_ezcdm.html) computes them from trial-level
+data. The task panel draws the disk of the parameters: the start at the centre, the bound as a circle, the drift as a
+vector, and the target direction as the dotted line. It is a picture of the parameters, with the bound and the drift
+on one length scale. The explorer shows what bmm's likelihood uses, the four summary statistics; bmm has no
+trial-level model of the response times for this model, so the page draws no trials or paths on the disk.
+
+## Explore
+
+The panel *Predicted summary statistics* is the forward EZ map: the summary statistics the current parameters
+predict. The curve is the von Mises density of the response angle, with its peak at `driftangle`; its width is
+`var_angle`, which falls as `bound` × `drift` grows. Below it is the row of response times: the grey part is `ndt`, the
+coloured part the mean decision time, and the whiskers one standard deviation (the square root of `var_rt`) either
+side of the mean response time; where the SD exceeds the mean, the left whisker stops at 0 s. Raising `drift` narrows
+the angles and shortens and narrows the response times. Raising `bound` narrows the angles and makes the responses
+slower and more variable. `ndt` shifts the mean and leaves the SD alone. In `4par`, `driftangle` moves the curve and
+nothing else.
+
+Slider ranges come from bmm's default priors for `ezcdm()`. `drift`, `bound` and `ndt` are estimated on the log scale
+with normal(0.5, 1), normal(0.5, 1) and normal(−1.5, 0.5) priors; each slider spans the prior mean ± 3 SD: `drift`
+and `bound` from 0.08 to 33, `ndt` from 0.05 to 1 s. `driftangle` has an identity link and a normal(0, 1) prior, so its
+slider spans −3 to 3 radians. The sliders start at the prior means (dashed): `drift` = 1.65, `bound` = 1.65,
+`ndt` = 0.22 s, `driftangle` = 0.
+
+## Across task settings
+
+The predicted statistics do not depend on `n_trials`, but the likelihood does. The statistics of one cell are
+themselves data, and `dezcdm()` scores them against how much they would vary from one sample of `n_trials` trials
+to the next. The angle term is the von Mises log-likelihood of the `n_trials` angles, written through the two
+statistics that are sufficient for them, the mean cosine and the mean sine of the angles; it is a likelihood at
+those statistics and not a density of `mean_angle` and `var_angle`, so it compares fits to the same data and not
+models of different data. The observed variance of the response times follows a gamma distribution whose mean is the predicted variance of the response times,
+matched to the exact mean and variance of a sample variance of `n_trials` decision times, which involves the
+fourth cumulant of the decision time. The observed mean, given the observed variance, follows a normal
+distribution, whose mean shifts with the variance through the third cumulant. The panel *Across trial counts* shows
+the result for two statistics: ±2 standard deviations of the observed mean cosine of the angles, $(1 - \text{var\_angle})
+\cos(\text{mean\_angle} - \texttt{driftangle})$, around $R$, and of the observed mean response time around its
+prediction. The variance of the first is $((1 + A_2)/2 - R^2)/n$ with $A_2 = I_2(\kappa)/I_0(\kappa)$, the variance
+of the second `var_rt` / `n_trials`. Both bands narrow with the square root of `n_trials`, so a cell with more
+trials pins the parameters down more tightly. They are summaries of the spread: the observed mean cosine is not
+normal at few trials and near 1.
+
+## In bmm
+
+```{=html}
+<div class="ex-widget">
+  <pre class="ex-code" id="ezcdm-code"></pre>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="ezcdm-copy">Copy</button>
+</div>
+<script type="module" src="../js/pages/ezcdm.js"></script>
+```
+
+The code updates with the controls. `ezcdm()` defines the model from the names of the columns that hold the summary
+statistics, available since bmm 1.5.0. `ezcdm_summary_stats()` computes the four statistics and `n_trials` from your
+trial-level data, one row per cell. `dezcdm()` returns the log likelihood of one cell's statistics; the call here
+passes the statistics the current parameters predict for `n_trials` trials, rounded as shown, and the comment under
+it holds the value this page computes for them. `bmf()` writes the formula for `bmm()`, which estimates the
+parameters from one row per cell; `my_trials` and `my_data` stand for your own data, and fitting runs Stan through
+brms. See the [EZ circular diffusion article](https://venpopov.com/bmm/articles/bmm_ezcdm.html) for the sampling
+model and for `ezcdm_summary_stats()`, and the reference pages for
+[`ezcdm()`](https://venpopov.com/bmm/reference/ezcdm.html) and
+[`dezcdm()`](https://venpopov.com/bmm/reference/ezcdm_dist.html).

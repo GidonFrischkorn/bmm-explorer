@@ -19,7 +19,8 @@ after the first names a model above it and says what it adds to that model or do
 ::: {.model-map role="navigation" aria-label="Model map: from the kind of response to a model"}
 - **A position on a circle**, such as a colour reproduced on a colour wheel
   - [`mixture2p`](models/mixture2p.qmd): is a response a memory of the target or a guess? The share of
-    memory responses and how precise they are.
+    memory responses and how precise they are. Capacity versions (`slot`, `slot_averaging`) and
+    trial-to-trial variable precision are switches on the page.
   - [`mixture3p`](models/mixture3p.qmd): `mixture2p` plus responses to the other items on the display.
     Do some responses go to a non-target?
   - [`imm`](models/imm.qmd): an alternative to `mixture3p`, with activations instead of proportions.
@@ -27,6 +28,10 @@ after the first names a model above it and says what it adds to that model or do
     fall as items are added?
   - [`sdm`](models/sdm.qmd): an alternative to the mixture models, with no separate guessing parameter:
     guessing is the limit of weak memory. How strong is memory and how precise, in one distribution?
+  - [`tcc`](models/tcc.qmd): an alternative to the mixture models and the SDM that treats the response as
+    a choice among the options on the wheel: the option with the strongest memory-match signal wins, and
+    the similarity of the options to the target is given, not estimated. How strong is memory, and how
+    many options crowd the target?
 - **A choice among candidates**, such as recalling a cued item from a list when the response set is
   shown
   - [`m3`](models/m3.qmd): recall as a competition of activations. How strongly do the correct item, the
@@ -53,6 +58,9 @@ after the first names a model above it and says what it adds to that model or do
   - [`ezdm`](models/ezdm.qmd): what probability of each response and what mean and variance of the
     response times follow from the drift, the boundary, the non-decision time and, in `4par`, the
     starting point?
+  - [`ezcdm`](models/ezcdm.qmd): `ezdm` for a response on a circle, such as a colour on a wheel: the angle's
+    circular mean and variance join the mean and variance of the response times, and the bound becomes a
+    circle. How do the drift and the bound shape both?
   - [`ddm`](models/ddm.qmd): the diffusion model that `ezdm` summarises, adding the whole response-time
     distribution of both responses. How do speed and accuracy trade as the boundary moves?
   - [`cswald`](models/cswald.qmd): a simpler alternative to `ddm` for tasks with few errors: an error is
@@ -70,12 +78,16 @@ The same models by family, with what each page shows.
   target, to the other items by their closeness to the cued location, and to noise. Set size and
   spacing are part of the model.
 - [Two-parameter mixture model (`mixture2p`)](models/mixture2p.qmd): responses centred on the target,
-  or guesses. No task setting enters the likelihood.
+  or guesses. In the default version no task setting enters the likelihood; the capacity versions
+  depend on set size, and variable precision is a switch.
 - [Three-parameter mixture model (`mixture3p`)](models/mixture3p.qmd): adds responses to the
   non-targets. Their colours and their number enter the density; from set size 2 on, more
-  non-targets split the same weight.
+  non-targets split the same weight. Capacity versions and variable precision are switches.
 - [Signal discrimination model (`sdm`)](models/sdm.qmd): one distribution with a memory strength and a
   precision, and no separate guessing parameter. No task setting enters the likelihood.
+- [Target confusability competition model (`tcc`)](models/tcc.qmd): the response is the option with the
+  strongest memory-match signal, given a similarity of every option to the target. The number of options on
+  the wheel is part of the model; set size enters only through `d`.
 
 ### Categorical decision tasks
 
@@ -107,6 +119,9 @@ The same models by family, with what each page shows.
 - [EZ Diffusion Model (`ezdm`)](models/ezdm.qmd): the diffusion model's probability of an upper
   response and the mean and variance of the response times in closed form, and how far the observed
   ones scatter around them for a given number of trials per cell.
+- [EZ Circular Diffusion Model (`ezcdm`)](models/ezcdm.qmd): `ezdm` for continuous report: the circular mean
+  and variance of the response angles and the mean and variance of the response times in closed form, and how far
+  the observed ones scatter around them for a given number of trials per cell.
 - [Censored Shifted Wald Model (`cswald`)](models/cswald.qmd): evidence for the correct response
   accumulates to one boundary, errors censored or racing; compared with the diffusion model.
 - [Diffusion Decision Model (`ddm`)](models/ddm.qmd): response-time densities of both responses, and how
