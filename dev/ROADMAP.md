@@ -60,6 +60,7 @@ Then the five sections:
 | mixture2p (`slot`, `slot_averaging`) | set size, through the capacity `K`: the weight of memory is min(1, `K` / set size), and under slot averaging the precision of an item follows its number of slots | the weight of memory and the share within ±20° against set size 1 to 8; under `slot`, `K` is not identified above the largest set size in the data |
 | mixture3p (`simple`) | the non-targets' colours and set size (the number of non-target peaks; `p_nt` is shared equally among them) | the weights of the target, of all non-targets, of one non-target and of guessing across set size; the paragraph on parameters that differ between set sizes |
 | mixture3p (`slot`, `slot_averaging`) | set size and the non-targets' colours; the set size is the number of colours in `mu`, and the weight of memory follows `K` and set size, shared between target and non-targets by `ptarget` | the same four weights against set size 1 to 8, now moving with `K` |
+| TCC | `n_options` and the similarity function (given, not estimated); set size only through `d` | the share of responses within ±20° across `n_options`, now and at the starting values; the paragraph on set size entering through `d` |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
 
@@ -119,7 +120,7 @@ the new page, a redraw under 16 ms measured in the browser, no AI-pattern vocabu
 - A CRAN release that changes a density fails the weekly oracle on the CRAN run, and the fix lands
   before the next deployment.
 - Each new page answers the question every page answers: which task settings enter the likelihood
-  (for TCC the similarity function and the set size, for the psychometric functions the stimulus level).
+  (for TCC the similarity function and `n_options`, with set size only through `d`, for the psychometric functions the stimulus level).
 - The circular mixture rewrite in bmm's development branches adds versions to `mixture2p` and
   `mixture3p` (`slot` and `slot_averaging`, with a capacity `K` and, in `mixture3p`, a target
   weight); the default `simple` version keeps bmm 1.4's `thetat` and `thetant`. The versions and

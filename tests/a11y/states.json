@@ -2753,6 +2753,169 @@
      ]
     }
    ]
+  },
+  "models/tcc": {
+   "states": [
+    {
+     "name": "simulate on",
+     "steps": [
+      {
+       "click": "#tcc-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-sim",
+       "checked",
+       true
+      ],
+      [
+       "#tcc-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: n_options",
+     "steps": [
+      {
+       "note": "tcc-n_options-info"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-n_options-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: kappa",
+     "steps": [
+      {
+       "note": "tcc-kappa-info"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-kappa-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "out of range: d -1",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "-1"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-d-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: d 500",
+     "//": "The quadrature sums the class probabilities to 1 within 5e-7 up to d 40 and is off by 3.6e-6 at d 500.",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "500"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-d-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: kappa 0",
+     "steps": [
+      {
+       "number": [
+        "#tcc-kappa-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-kappa-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "d raised",
+     "//": "Pinned summary: laplace kappa 2.86 on 360 options, d 4: the target's own option 0.16 (tccLogpByDistance, held to bmm's dtcc() at 1e-10), 0.996 within 20 degrees.",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "4"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-d-num",
+       "value",
+       "4"
+      ],
+      [
+       "#tcc-density > desc",
+       "text",
+       "d 4.00 with a laplace similarity of kappa 2.86: the target's own option 0.16, 1.00 of responses within 20 degrees of the target"
+      ]
+     ]
+    },
+    {
+     "name": "36 options",
+     "//": "Pinned summary: d 1.65, laplace kappa 2.86, 36 options: the target's own option 0.27, 0.55 within 20 degrees.",
+     "steps": [
+      {
+       "select": [
+        "#tcc-n_options",
+        "36"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-n_options",
+       "value",
+       "36"
+      ],
+      [
+       "#tcc-density > desc",
+       "text",
+       "the 36 response options at d 1.65 with a laplace similarity of kappa 2.86: the target's own option 0.27, 0.55 of responses within 20 degrees of the target"
+      ]
+     ]
+    },
+    {
+     "name": "von Mises similarity",
+     "steps": [
+      {
+       "click": "input[name=tcc-shape][value=vonmises]"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-density > desc",
+       "text",
+       "with a vonmises similarity of kappa 2.86"
+      ]
+     ]
+    }
+   ]
   }
  }
 }
