@@ -549,6 +549,106 @@
       "#imm-set-size-num.ex-invalid",
       ".ex-dash.ex-stale"
      ]
+    },
+    {
+     "name": "variable precision",
+     "steps": [
+      {
+       "click": "#imm-vp"
+      }
+     ],
+     "expect": [
+      [
+       "#imm-vp",
+       "checked",
+       true
+      ],
+      [
+       "#imm-tau-num",
+       "visible",
+       true
+      ]
+     ]
+    },
+    {
+     "name": "note open: variable precision",
+     "steps": [
+      {
+       "note": "imm-vp-info"
+      }
+     ],
+     "expect": [
+      [
+       "#imm-vp-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: tau",
+     "steps": [
+      {
+       "click": "#imm-vp"
+      },
+      {
+       "note": "imm-tau-info"
+      }
+     ],
+     "expect": [
+      [
+       "#imm-tau-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "variable precision, set size 8, simulate on",
+     "steps": [
+      {
+       "click": "#imm-vp"
+      },
+      {
+       "number": [
+        "#imm-set-size-num",
+        "8"
+       ]
+      },
+      {
+       "click": "#imm-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#imm-sim-text",
+       "hidden",
+       false
+      ],
+      [
+       "#imm-set-size-num",
+       "value",
+       "8"
+      ]
+     ]
+    },
+    {
+     "name": "out of range: tau -1",
+     "steps": [
+      {
+       "click": "#imm-vp"
+      },
+      {
+       "number": [
+        "#imm-tau-num",
+        "-1"
+       ]
+      }
+     ],
+     "expect": [
+      "#imm-tau-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
     }
    ],
    "focus": {
@@ -633,6 +733,245 @@
        "memory weight 0.80, guessing 0.20, 0.54 of responses within 20 degrees"
       ]
      ]
+    },
+    {
+     "name": "note open: version",
+     "steps": [
+      {
+       "note": "mix2-version-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-version-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: variable precision",
+     "steps": [
+      {
+       "note": "mix2-vp-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-vp-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "variable precision",
+     "steps": [
+      {
+       "click": "#mix2-vp"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-vp",
+       "checked",
+       true
+      ],
+      [
+       "#mix2-grp-tau",
+       "hidden",
+       false
+      ],
+      [
+       "#mix2-tau-num",
+       "visible",
+       true
+      ]
+     ]
+    },
+    {
+     "name": "note open: tau",
+     "steps": [
+      {
+       "click": "#mix2-vp"
+      },
+      {
+       "note": "mix2-tau-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-tau-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "variable precision, simulate on",
+     "steps": [
+      {
+       "click": "#mix2-vp"
+      },
+      {
+       "click": "#mix2-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "slot",
+     "steps": [
+      {
+       "select": [
+        "#mix2-version",
+        "slot"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-version",
+       "value",
+       "slot"
+      ],
+      [
+       "#mix2-K-num",
+       "visible",
+       true
+      ],
+      [
+       "#mix2-set-size-num",
+       "visible",
+       true
+      ],
+      [
+       "#mix2-across-plot > desc",
+       "text",
+       "Weight of memory and share of responses"
+      ]
+     ]
+    },
+    {
+     "name": "slot_averaging, variable precision, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#mix2-version",
+        "slot_averaging"
+       ]
+      },
+      {
+       "click": "#mix2-vp"
+      },
+      {
+       "click": "#mix2-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-version",
+       "value",
+       "slot_averaging"
+      ],
+      [
+       "#mix2-sim-text",
+       "hidden",
+       false
+      ],
+      [
+       "#mix2-tau-num",
+       "visible",
+       true
+      ]
+     ]
+    },
+    {
+     "name": "note open: K",
+     "steps": [
+      {
+       "select": [
+        "#mix2-version",
+        "slot"
+       ]
+      },
+      {
+       "note": "mix2-K-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix2-K-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "out of range: K 0",
+     "steps": [
+      {
+       "select": [
+        "#mix2-version",
+        "slot"
+       ]
+      },
+      {
+       "number": [
+        "#mix2-K-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      "#mix2-K-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: set size 9, slot",
+     "steps": [
+      {
+       "select": [
+        "#mix2-version",
+        "slot"
+       ]
+      },
+      {
+       "number": [
+        "#mix2-set-size-num",
+        "9"
+       ]
+      }
+     ],
+     "expect": [
+      "#mix2-set-size-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: tau -1",
+     "steps": [
+      {
+       "click": "#mix2-vp"
+      },
+      {
+       "number": [
+        "#mix2-tau-num",
+        "-1"
+       ]
+      }
+     ],
+     "expect": [
+      "#mix2-tau-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
     }
    ]
   },
@@ -716,8 +1055,244 @@
       [
        "#mix3-weights > desc",
        "text",
-       "memory 0.33, non-targets 0.50 (0.17 each), guessing 0.17."
+       "target 0.33, non-targets 0.50 (0.17 each), guessing 0.17."
       ]
+     ]
+    },
+    {
+     "name": "note open: version",
+     "steps": [
+      {
+       "note": "mix3-version-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-version-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: variable precision",
+     "steps": [
+      {
+       "note": "mix3-vp-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-vp-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "variable precision",
+     "steps": [
+      {
+       "click": "#mix3-vp"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-vp",
+       "checked",
+       true
+      ],
+      [
+       "#mix3-tau-num",
+       "visible",
+       true
+      ]
+     ]
+    },
+    {
+     "name": "note open: tau",
+     "steps": [
+      {
+       "click": "#mix3-vp"
+      },
+      {
+       "note": "mix3-tau-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-tau-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "variable precision, simulate on",
+     "steps": [
+      {
+       "click": "#mix3-vp"
+      },
+      {
+       "click": "#mix3-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "slot",
+     "steps": [
+      {
+       "select": [
+        "#mix3-version",
+        "slot"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-version",
+       "value",
+       "slot"
+      ],
+      [
+       "#mix3-K-num",
+       "visible",
+       true
+      ],
+      [
+       "#mix3-ptarget-num",
+       "visible",
+       true
+      ]
+     ]
+    },
+    {
+     "name": "slot_averaging, variable precision, set size 8, simulate on",
+     "steps": [
+      {
+       "select": [
+        "#mix3-version",
+        "slot_averaging"
+       ]
+      },
+      {
+       "click": "#mix3-vp"
+      },
+      {
+       "number": [
+        "#mix3-set-size-num",
+        "8"
+       ]
+      },
+      {
+       "click": "#mix3-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-version",
+       "value",
+       "slot_averaging"
+      ],
+      [
+       "#mix3-sim-text",
+       "hidden",
+       false
+      ],
+      [
+       "#mix3-set-size-num",
+       "value",
+       "8"
+      ]
+     ]
+    },
+    {
+     "name": "slot, set size 1",
+     "//": "The capacity versions allow set size 1, where the item is always held (min(1, K / 1) = 1 at K 2.72) and nothing is guessed.",
+     "steps": [
+      {
+       "select": [
+        "#mix3-version",
+        "slot"
+       ]
+      },
+      {
+       "number": [
+        "#mix3-set-size-num",
+        "1"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-set-size-num",
+       "value",
+       "1"
+      ]
+     ]
+    },
+    {
+     "name": "note open: ptarget",
+     "steps": [
+      {
+       "select": [
+        "#mix3-version",
+        "slot"
+       ]
+      },
+      {
+       "note": "mix3-ptarget-info"
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-ptarget-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "out of range: ptarget 2",
+     "steps": [
+      {
+       "select": [
+        "#mix3-version",
+        "slot"
+       ]
+      },
+      {
+       "number": [
+        "#mix3-ptarget-num",
+        "2"
+       ]
+      }
+     ],
+     "expect": [
+      "#mix3-ptarget-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: set size 1, simple",
+     "steps": [
+      {
+       "number": [
+        "#mix3-set-size-num",
+        "1"
+       ]
+      }
+     ],
+     "expect": [
+      "#mix3-set-size-num.ex-invalid",
+      ".ex-dash.ex-stale"
      ]
     }
    ],
@@ -2355,6 +2930,169 @@
        "#ddm-density > desc",
        "text",
        "P(upper) 0.73; mean rt 0.45 s for upper and 0.45 s for lower responses."
+      ]
+     ]
+    }
+   ]
+  },
+  "models/tcc": {
+   "states": [
+    {
+     "name": "simulate on",
+     "steps": [
+      {
+       "click": "#tcc-sim"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-sim",
+       "checked",
+       true
+      ],
+      [
+       "#tcc-sim-text",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: n_options",
+     "steps": [
+      {
+       "note": "tcc-n_options-info"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-n_options-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: kappa",
+     "steps": [
+      {
+       "note": "tcc-kappa-info"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-kappa-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "out of range: d -1",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "-1"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-d-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: d 500",
+     "//": "The quadrature sums the class probabilities to 1 within 5e-7 up to d 40 and is off by 3.6e-6 at d 500.",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "500"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-d-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "out of range: kappa 0",
+     "steps": [
+      {
+       "number": [
+        "#tcc-kappa-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      "#tcc-kappa-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "d raised",
+     "//": "Pinned summary: laplace kappa 2.86 on 360 options, d 4: the target's own option 0.16 (tccLogpByDistance, held to bmm's dtcc() at 1e-10), 0.996 within 20 degrees.",
+     "steps": [
+      {
+       "number": [
+        "#tcc-d-num",
+        "4"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-d-num",
+       "value",
+       "4"
+      ],
+      [
+       "#tcc-density > desc",
+       "text",
+       "d 4.00 with a laplace similarity of kappa 2.86: the target's own option 0.16, 1.00 of responses within 20 degrees of the target"
+      ]
+     ]
+    },
+    {
+     "name": "36 options",
+     "//": "Pinned summary: d 1.65, laplace kappa 2.86, 36 options: the target's own option 0.27, 0.55 within 20 degrees.",
+     "steps": [
+      {
+       "select": [
+        "#tcc-n_options",
+        "36"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-n_options",
+       "value",
+       "36"
+      ],
+      [
+       "#tcc-density > desc",
+       "text",
+       "the 36 response options at d 1.65 with a laplace similarity of kappa 2.86: the target's own option 0.27, 0.55 of responses within 20 degrees of the target"
+      ]
+     ]
+    },
+    {
+     "name": "von Mises similarity",
+     "steps": [
+      {
+       "click": "input[name=tcc-shape][value=vonmises]"
+      }
+     ],
+     "expect": [
+      [
+       "#tcc-density > desc",
+       "text",
+       "with a vonmises similarity of kappa 2.86"
       ]
      ]
     }

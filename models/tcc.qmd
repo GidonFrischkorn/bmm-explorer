@@ -1,0 +1,179 @@
+---
+title: "Target confusability competition model"
+subtitle: "Continuous reproduction: the response is the option with the strongest memory-match signal"
+model: tcc
+page-layout: full
+toc: false
+---
+
+```{=html}
+<div class="ex-dash ex-dash-circ" id="tcc-widget">
+  <section class="ex-panel ex-p-task" aria-label="The task">
+    <div class="ex-task-pair ex-task-pair-2">
+      <div>
+        <div class="ex-panel-title">The task</div>
+        <svg id="tcc-wheel" role="img" aria-label="The colour wheel with the target's colour at the top and, outside it, the similarity of each option to the target"></svg>
+      </div>
+      <section aria-label="Task settings">
+        <div class="ex-panel-title">Task settings</div>
+        <div class="ex-controls">
+          <div class="ex-label"><label for="tcc-n_options">n_options, options on the wheel</label><button type="button" class="ex-info" aria-controls="tcc-n_options-info">i</button></div>
+          <div class="ex-info-pop" id="tcc-n_options-info" hidden>The number of options the participant could choose from: 360 for a colour wheel in 1-degree steps, 180 for orientation. It is part of the model, not a resolution setting: every option draws its own noise, and an option near the target has a raised mean signal, so a finer wheel puts more options near the target and the winner is more often one of them. The extra options far from the target compete as well; the computed net effect is that the share near the target rises. At the start, 0.69 of the responses fall within ±20° of the target on 360 options and 0.55 on 36 options (10° apart), with <code>d</code> and the similarity unchanged. The window covers a wider arc on the coarser wheel (±25° against ±20.5°), so counting does not produce this difference. Values of <code>d</code> fitted with different <code>n_options</code> are not on one scale.</div>
+          <select id="tcc-n_options" aria-label="n_options"><option value="12">12</option><option value="36">36</option><option value="72">72</option><option value="180">180</option><option value="360" selected>360</option></select>
+          <div class="ex-label"><span id="tcc-shape-label">Similarity shape</span><button type="button" class="ex-info" aria-controls="tcc-shape-info">i</button></div>
+          <div class="ex-info-pop" id="tcc-shape-info" hidden>How the similarity f(x) of an option to the target falls with its distance x from it, with x in radians (180° = π). For <code>"laplace"</code>, f(x) = (exp(-kappa x) − exp(-kappa π)) / (1 − exp(-kappa π)); for <code>"vonmises"</code>, f(x) = (exp(kappa (cos x − 1)) − exp(-2 kappa)) / (1 − exp(-2 kappa)). Both are 1 at the target (x = 0) and 0 opposite it (x = π); this is what <code>tcc_similarity()</code> returns and what the task drawing shows. The same <code>kappa</code> gives different widths: at <code>kappa</code> = 2.86, an option 20° away (x = 0.35) has similarity 0.37 under <code>"laplace"</code> and 0.84 under <code>"vonmises"</code>. In the TCC the similarity is measured in a separate task and fixed, not estimated.</div>
+          <div class="ex-options" role="radiogroup" aria-labelledby="tcc-shape-label">
+            <label><input type="radio" name="tcc-shape" value="laplace" checked> laplace</label>
+            <label><input type="radio" name="tcc-shape" value="vonmises"> vonmises</label>
+          </div>
+          <div class="ex-label"><label for="tcc-kappa">kappa, width of the similarity</label><button type="button" class="ex-info" aria-controls="tcc-kappa-info">i</button></div>
+          <div class="ex-info-pop" id="tcc-kappa-info" hidden>The rate (<code>"laplace"</code>) or concentration (<code>"vonmises"</code>) of the similarity shape: a higher <code>kappa</code> makes it fall faster, so fewer options near the target share its signal. It is an input of the model, not a parameter: take it from other data or from theory, not from the responses at hand. At the start, raising <code>kappa</code> from 2.86 to 8 lowers the share of responses within ±20° of the target from 0.69 to 0.52: with a sharper similarity the target competes alone, and at <code>d</code> = 1.65 the strongest of the other 359 options often beats it.</div>
+          <input type="range" id="tcc-kappa">
+          <input type="number" id="tcc-kappa-num" aria-label="kappa">
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <div class="ex-p-controls">
+  <section class="ex-panel" aria-label="Parameters">
+    <div class="ex-panel-title">Parameters</div>
+    <div class="ex-controls">
+      <div class="ex-label"><label for="tcc-d">d, memory strength</label><button type="button" class="ex-info" aria-controls="tcc-d-info">i</button></div>
+      <div class="ex-info-pop" id="tcc-d-info" hidden>Memory strength: the mean memory-match signal of the target, in units of the noise SD; an option at distance x has mean <code>d</code> · f(x). At <code>d</code> = 0 every option is equally likely, which is guessing. This is the d′ of the independent-noise model; the d′ that Schurgin et al. (2020) report comes from their correlated-noise model and is larger. At the start, raising <code>d</code> from 1.65 to 4 moves the share of responses within ±20° of the target from 0.69 to 1.00.</div>
+      <input type="range" id="tcc-d">
+      <input type="number" id="tcc-d-num" aria-label="d">
+      <div class="ex-hint" id="tcc-par-hint"></div>
+    </div>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="tcc-reset">Reset</button>
+  </section>
+  </div>
+
+  <section class="ex-panel ex-p-bars" aria-label="Predicted error distribution">
+    <div class="ex-panel-title ex-title-row">Predicted error distribution
+      <span class="ex-label ex-sim"><label><input type="checkbox" id="tcc-sim"> simulate</label>
+        <select id="tcc-sim-n" aria-label="Trials to simulate"><option>50</option><option>100</option><option selected>200</option><option>500</option><option>1000</option></select>
+        <button type="button" class="btn btn-sm btn-outline-secondary" id="tcc-sim-new">New sample</button><button type="button" class="ex-info" aria-controls="tcc-sim-info" aria-label="About simulate">i</button></span>
+    </div>
+    <div class="ex-info-pop" id="tcc-sim-info" hidden>Draws N trials from the predicted probabilities of the options and shows their response errors as bars: the share of trials in bins of 10° (the options themselves where they are further apart), divided by the number of options in the bin, so the bars share the curve's scale. Below the legend: the expected mean |error| and share within ±20°, against the same for this sample. The sample keeps its random numbers while the sliders move, so it changes with the parameters; New sample draws other ones. In bmm: <code>rtcc()</code>, in the code under In bmm; R draws its own sample, so its numbers differ from the page's.</div>
+    <svg id="tcc-density" role="img" aria-label="Probability of each response option from minus 180 to 180 degrees, now and at the starting values"></svg>
+    <div class="ex-legend">
+      Solid: now; dashed: starting values of <code>d</code> and the similarity, on the same
+      <code>n_options</code> (see Explore); band: ±20° around the target, the window the readout counts.
+    </div>
+    <div class="ex-legend ex-sim-text" id="tcc-sim-text" hidden></div>
+  </section>
+
+  <section class="ex-panel ex-p-across" aria-label="Across task settings">
+    <div class="ex-panel-title">Across n_options</div>
+    <svg id="tcc-across" role="img" aria-label="Share of responses within 20 degrees of the target for 12, 36, 72, 180 and 360 options, now and at the starting values"></svg>
+    <div class="ex-legend">
+      Share within ±20° of the target at <span class="blue">these values</span> and at the
+      <span class="grey">starting values</span>, with the similarity rebuilt for each wheel.
+    </div>
+    <div class="ex-readout" id="tcc-readout"></div>
+  </section>
+</div>
+```
+
+## What the model says
+
+The target confusability competition model (TCC; [Schurgin, Wixted & Brady, 2020](https://doi.org/10.1038/s41562-020-00938-0)),
+as implemented in the R package [bmm](https://venpopov.com/bmm/), treats a continuous report as an
+`n_options`-alternative forced choice. Every option on the response wheel produces a memory-match signal
+with unit variance and independent noise. The mean of the signal is $d\,f(x)$, where $x$ is the option's
+distance from the target and $f(x)$ its similarity to the target, with $f(0) = 1$. The participant chooses the option
+with the strongest signal. The probability of choosing the option at distance $x_r$ is
+
+$$
+P(r) = \int \varphi\bigl(z - d\,f(x_r)\bigr) \prod_{i \neq r} \Phi\bigl(z - d\,f(x_i)\bigr)\, dz,
+$$
+
+with $\varphi$ and $\Phi$ the standard normal density and distribution function. bmm's `dtcc()` evaluates the integral
+with a 120-node Gauss-Legendre rule, and this page does the same on the same nodes.
+
+`d` is the memory strength of the independent-noise model. It is not the d′ that Schurgin et al. (2020) report:
+that comes from a version of the model with correlated noise and is larger. Across the subjects and set sizes of their
+Figure 3 data, bmm's help page gives a median ratio of 1.60. The model has no
+guessing parameter and no parameter for the spread of the errors. Guessing is the limit $d \to 0$, where all options are
+equally likely. The spread of the errors, measured here by the mean absolute error, comes from $d$ and the similarity
+together: it shrinks as $d$ grows, and the similarity, which is given, sets how far.
+
+## The task
+
+One trial is a colour reproduction, as for the mixture models and the SDM. The participant sees a display of coloured
+items, then one item is cued and the participant chooses its colour on a wheel. The response is the option the
+participant chose, so its error is a whole number of option steps from the target; bmm bins an error in radians to the
+nearest option, and an error of $\pm\pi$ falls on the same option.
+
+Three things enter the likelihood. `d` is the parameter. The **similarity** is the similarity of each option to the
+target at the distances $0, 1, \dots, \texttt{n\_options}/2$: it depends on the distance alone, and is measured separately
+(Schurgin et al. used a similarity rating task) and passed in. `tcc_similarity()` returns a von Mises or Laplace shape for
+a given `kappa` when no measurement is at hand. The number of options, **`n_options`**, is a task setting, and the
+Task settings panel sets it. The set size of the display is no argument of any bmm function for this model.
+
+## Explore
+
+The task drawing shows the wheel with the target at the top. Outside it, the blue curve is the similarity of
+each option to the target; where the wheel has 72 options or fewer, every option has a dot. The Predicted
+error distribution panel shows `dtcc()`: the probability of the option each degree of error falls on. Its dashed
+curve keeps the starting values of `d` and the similarity on the current number of options, and the band marks
+±20° around the target.
+
+`d` has bmm's default prior, normal(0.5, 1) on the log scale. Its slider spans the prior mean ± 3 SD and moves
+evenly in log units; the number field shows natural units, from $e^{-2.5} = 0.08$ to $e^{3.5} = 33$. The start is
+the prior median $e^{0.5} = 1.65$. bmm's help page reports values of `d` from 0.6 to 2.0 for set sizes 1 to 8 with the
+Laplace similarity of its example. `kappa` is fixed in `tcc()` and has no prior: its slider runs from 0.1 to 100
+on a log scale, a range this page chooses, and the start is 2.86, bmm's example of a Laplace similarity that falls by
+a factor $e$ over 20 degrees (`1 / deg2rad(20)`). Typed values outside the slider range are used as long as `d` is between 0 and 40 and `kappa` is above 0.
+Above `d` = 40 the quadrature that `dtcc()` runs (and the page with it) no longer sums the probabilities to 1: the sum is off by 3.6e-6 at
+`d` = 500 and by 2.5e-3 at 1000, so the page treats larger values as out of range. The default `d_max` of 30 in `tcc()` is the upper end of the grid the fit reads its
+probabilities from; `dtcc()` has no such limit, and the page warns when `d` passes it. Reset returns everything to the
+starting values.
+
+Whether a sharper similarity (a larger `kappa`) narrows the responses depends on `d`. When `d` is large, the
+target's own signal beats the distant options reliably, and a sharper similarity narrows the errors: with the Laplace
+shape at `d` = 6, the mean |error| is 2.0° at `kappa` = 2.86 and 0.7° at `kappa` = 8. When `d` is small, the target
+hardly stands out from the noise, and a sharper similarity gives its neighbours less of the target's signal, so the
+errors widen: at the start (`d` = 1.65) the mean |error| is 29.7° at `kappa` = 2.86 and 49.8° at `kappa` = 8. At `d` = 4
+the sign changes across `kappa`: the mean |error| is 3.2° at `kappa` = 2.86, 1.9° at 8 and 8.0° at 30, so a sharper similarity first narrows the errors and then widens them.
+
+## Across task settings
+
+The Across n_options panel shows the share of responses within ±20° of the target on wheels of 12, 36, 72, 180 and 360
+options, with `d`, the shape and `kappa` held fixed and the similarity rebuilt for each wheel
+(`tcc_similarity(..., n_options = n)`). Each option draws its own noise, and an option near the target has a raised
+mean signal, so a finer wheel puts more options near the target and the winner is more often one of them. At the
+start the share is 0.55 on 36 options, 0.58 on 72, 0.64 on 180 and 0.69 on 360. The window counts an option when its
+centre lies within ±20°, so it covers ±25° on 36 options and ±20.5° on 360. That favours the coarser wheel, so the rise
+is not an effect of counting. On 12 options (30° apart) the window holds only the target's own option, an arc of ±15°,
+so the 12-option bar (0.49) is lower partly for that reason. The model has no
+continuous limit, which is why `n_options` has to be the number of options the participant could choose from, and
+why values of `d` fitted on different wheels are not comparable.
+
+Set size enters the likelihood only through `d`. No bmm function for this model takes the number of items on the
+display, and the model makes no prediction about how `d` changes with it: that comes from the data. In bmm that is a
+formula such as `d ~ 0 + set_size` with `set_size` coded as a factor, which gives every set size its own `d`
+([formula syntax](https://venpopov.com/bmm/reference/bmmformula.html)). No slider on this page makes `d` depend on
+set size for that reason.
+
+## In bmm
+
+```{=html}
+<div class="ex-widget">
+  <pre class="ex-code" id="tcc-code"></pre>
+  <button type="button" class="btn btn-sm btn-outline-secondary" id="tcc-copy">Copy</button>
+</div>
+<script type="module" src="../js/pages/tcc.js"></script>
+```
+
+The code updates with the controls. `tcc_similarity()` builds the similarity vector, and `dtcc()` returns the
+probability of the option each response error falls on: a probability mass, not a density. Divide by
+`2 * pi / n_options` for the density in radians. `tcc()` defines the model for a data set in which each row is a
+trial and `resp_error` holds the response error in radians; `bmf()` writes the formula and `bmm()` estimates `d`
+on the log scale. `my_data` stands for your own data, and fitting runs Stan through brms. The fit reads its
+probabilities from a table on a grid of `d`, interpolated with a cubic spline (error below 1e-6 in the log
+probability), where `dtcc()` computes them directly. The model is available from bmm 1.5.0. See the reference
+pages for [`tcc()`](https://venpopov.com/bmm/reference/tcc.html),
+[`tcc_similarity()`](https://venpopov.com/bmm/reference/tcc_similarity.html) and
+[`dtcc()`](https://venpopov.com/bmm/reference/tcc_dist.html).
