@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { serve, launch } from "./browser.mjs";
 import { verifyAxe } from "./fetch-axe.mjs";
+import { playStep } from "./steps.mjs";
 import { domChecks, expectations, inputValues, recovery, tabletChecks, mapLayout, focusWalk, focusMarks } from "./checks.mjs";
 
 const here = path.dirname(new URL(import.meta.url).pathname);
@@ -34,23 +35,6 @@ if (unlisted.length) { console.error(`::error::pages without an entry in tests/a
 const selected = name => !only || name === only || name.endsWith(`/${only}`);
 if (only && !Object.keys(spec.pages).some(selected)) { console.error(`::error::--page ${only} matches no page in tests/a11y/states.json`); process.exit(1); }
 
-// One step of a state, run in the page. Each throws when its target is missing or cannot take the value (a select
-// without that option, a range outside its limits), so a renamed id fails the run instead of silently checking the
-// default state.
-const STEP = `(step) => {
-  const need = sel => document.querySelector(sel) ?? (() => { throw new Error("no element for " + sel); })();
-  const fire = (el, type) => el.dispatchEvent(new Event(type, { bubbles: true }));
-  if (step.click) need(step.click).click();
-  else if (step.note) need('button.ex-info[aria-controls="' + step.note + '"]').click();
-  else if (step.range) { const e = need(step.range[0]); e.value = step.range[1];
-    if (e.value !== String(step.range[1])) throw new Error(step.range[0] + " cannot take " + step.range[1]); fire(e, "input"); }
-  else if (step.number) { const e = need(step.number[0]); e.value = step.number[1]; fire(e, "input"); }
-  else if (step.select) { const e = need(step.select[0]);
-    if (![...e.options].some(o => o.value === String(step.select[1]))) throw new Error(step.select[0] + " has no option " + step.select[1]);
-    e.value = step.select[1]; fire(e, "change"); }
-  else throw new Error("unknown step " + JSON.stringify(step));
-}`;
-
 const site = await serve(siteDir);
 const { page, close } = await launch();
 const report = [];
@@ -66,7 +50,7 @@ async function enter(name, state) {
   await page.goto(`${site.url}/${name}.html`);
   const initial = await page.eval(inputValues);
   for (const step of state.steps) {
-    try { await page.eval(`(${STEP})(${JSON.stringify(step)})`); }
+    try { await playStep(page, step); }
     catch (e) { flag(`${name} [${state.name}]`, [`step ${JSON.stringify(step)}: ${e.message}`]); }
     await page.sleep(60);
   }
