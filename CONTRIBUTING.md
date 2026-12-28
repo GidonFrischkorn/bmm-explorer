@@ -239,7 +239,9 @@ The checks in the next section come after step 8.
    other than the default. The quadrature rule is not a model choice and gets no control: the rule switch
    inside the integral in the E11a row of `dev/ROADMAP.md` is the port's, at the point where bmm switches. A value
    outside the range makes the page stale: the plots are greyed and keep the last valid values, and the
-   page announces it. For an SDT page the `models/sdt_mafc` entry is the nearest template; its states
+   page announces it. Add a state, too, for each value that changes the call the page prints: a constructor argument, a term in
+   the formula, or the function called (a free `zr` on the `ddm` page adds `zr ~ 1`). The snippet check below
+   reads the printed code of every state, so a variant without a state is not checked. For an SDT page the `models/sdt_mafc` entry is the nearest template; its states
    are "simulate on", "note open: m", "m 10, simulate on", "gumbel_max", "logistic, simulate on" and
    "out of range: m 11". Here is the first state of the `models/m3` entry in full; the `"//"` key at the
    top of the file defines the syntax. The run fails for a rendered page without an entry. The tablet pass
@@ -327,6 +329,16 @@ them.
    `bmm()` call, replace `my_data` with a few made-up rows in the columns the model's reference page lists, and add `empty = TRUE`: it then builds the model
    without sampling and must not stop with an error.
 
+   The Snippets workflow runs the printed code of every state in `states.json` against bmm's `develop`
+   branch (see "When bmm changes"). To run it locally, after `quarto render`:
+   ```bash
+   node tests/snippets/extract.mjs --site _site --out snippets.json
+   Rscript R/check_snippets.R snippets.json warnings.txt
+   ```
+   `R/check_snippets.R` replaces each `bmm()` call by `default_prior()` with the same formula and model
+   and a small synthetic data frame, and appends every warning to `warnings.txt`. A new page needs a data
+   recipe in that script; without one the run fails. Set `BMM_SRC` to a bmm source directory to run against it.
+
 A pull request that touches `R/`, `tests/parity/`, `js/models/` or `.github/workflows/oracle.yml` also
 runs the oracle workflow on GitHub. A failed CRAN job turns the run red, and a pull request with a red CRAN job is not merged.
 
@@ -390,6 +402,13 @@ to the run. Each warning names a form that a later release removes or turns into
 a call in the fixture script, move the script, and any page that prints the same call, to the new form
 once CRAN bmm accepts it. Close the issue when the `develop` job passes again; a later deprecation then
 opens a new one.
+
+The Snippets workflow does the same for the "In bmm" code the pages print: it renders the site, reads the code
+of every state in `tests/a11y/states.json`, and runs it against bmm's `develop` branch, which the fixture script
+cannot do because it calls only the `d*()` functions. A deprecation or an error fails its job (the run stays
+green, as for the `develop` fixtures job) and, on a scheduled or manual run, opens or updates the issue
+"Oracle (develop): a printed snippet announces a deprecation or fails to run". The workflow also runs on pushes
+to `main` and pull requests that touch the pages, `js/`, `tests/a11y/states.json` or its own scripts.
 
 If the oracle fails, open an issue titled `Oracle: <function> differs from bmm <version>`, with the link
 to the run, the fixture file, the cells that differ and the size of the difference. Say whether the

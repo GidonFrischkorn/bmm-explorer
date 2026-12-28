@@ -1,0 +1,173 @@
+# Runs the "In bmm" snippets the pages print against bmm's develop branch, so that a deprecation in a call a reader
+# copies is found before CRAN removes the form. The oracle's fixture script (R/make_fixtures.R) calls only the d*()
+# functions; the constructors, bmf() and the fit line of each snippet never reach its warnings. The report is
+# informational: the job has continue-on-error, so a deprecation or an error fails the job and its step but leaves the
+# run green and a pull request unblocked.
+#
+# A workflow of its own, not a job in oracle.yml: the path filters belong to the workflow, and the pages and their
+# scripts change far more often than the fixtures do. Added to oracle.yml they would start the blocking CRAN
+# fixtures job on every change to a page.
+name: Snippets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "models/*.qmd"
+      - "js/**"
+      - "css/**"
+      - "_quarto.yml"
+      - "tests/a11y/states.json"
+      - "tests/a11y/steps.mjs"
+      - "tests/a11y/browser.mjs"
+      - "tests/snippets/**"
+      - "R/check_snippets.R"
+      - ".github/workflows/snippets.yml"
+  pull_request:
+    paths:
+      - "models/*.qmd"
+      - "js/**"
+      - "css/**"
+      - "_quarto.yml"
+      - "tests/a11y/states.json"
+      - "tests/a11y/steps.mjs"
+      - "tests/a11y/browser.mjs"
+      - "tests/snippets/**"
+      - "R/check_snippets.R"
+      - ".github/workflows/snippets.yml"
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+jobs:
+  snippets:
+    name: printed snippets against bmm (develop)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    # issues: a scheduled or manual run opens or updates the issue (last step)
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      # No step pushes, so the token is not left in .git/config for the packages and scripts to read
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: quarto-dev/quarto-actions/setup@v2
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            popov-lab/bmm@develop
+            stan-dev/cmdstanr
+            any::jsonlite
+      - name: Render the site
+        run: quarto render
+      # The runner's Chrome, as in the accessibility check of ci.yml: no package, no download. Every page in
+      # tests/a11y/states.json is read in its default state and in each state listed there; a state with values out of
+      # range prints no valid call and is skipped.
+      - name: Read the printed snippets from the rendered pages
+        run: node tests/snippets/extract.mjs --site _site --out "$RUNNER_TEMP/snippets.json"
+      # Each fit line runs as default_prior() with the same formula and model and a small synthetic data frame, which
+      # is where bmm checks a formula against data and model without sampling. A snippet that raises an error fails
+      # this step; the warnings go to the files the next step reads.
+      - name: Run the snippets
+        id: run
+        run: |
+          status=0
+          Rscript R/check_snippets.R "$RUNNER_TEMP/snippets.json" "$RUNNER_TEMP/warnings.txt" "$RUNNER_TEMP/where.tsv" \
+            > "$RUNNER_TEMP/check.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/check.log"
+          exit $status
+      # R/check_snippets.R writes one line per warning that reaches its handler, "<call><TAB><message>", as
+      # R/make_fixtures.R does, and the match is the one of the oracle's "Warnings in the fixture run" step: bmm gives
+      # a deprecation no condition class, so the message (never the call) is matched: "deprecated ... and will be
+      # removed", "From bmm 1.6.0 on this is an error". A deprecation or a snippet that fails to run fails this step,
+      # and with it the job; the next step then opens or updates an issue on a scheduled or manual run.
+      - name: Warnings in the snippet run
+        id: warnings
+        if: ${{ !cancelled() }}
+        env:
+          RUN_OUTCOME: ${{ steps.run.outcome }}
+        run: |
+          f="$RUNNER_TEMP/warnings.txt"; w="$RUNNER_TEMP/where.tsv"
+          if [ ! -f "$f" ]; then echo "::warning::check_snippets.R wrote no warnings file"; exit 1; fi
+          dep="$RUNNER_TEMP/deprecations.txt"; other="$RUNNER_TEMP/other-warnings.txt"; at="$RUNNER_TEMP/deprecated-in.txt"
+          : > "$dep"; : > "$other"; : > "$at"
+          # A line without a tab is all message. Shown as "call: message", or the message alone.
+          awk -v dep="$dep" -v other="$other" '{
+            i = index($0, "\t"); call = substr($0, 1, i - 1); msg = substr($0, i + 1)
+            line = (call == "" ? msg : call ": " msg)
+            if (tolower(msg) ~ /deprecat|will be removed|this is an error/) print line > dep; else print line > other
+          }' "$f"
+          # The pages (and the first state) a deprecation was printed on: page, state, message
+          awk -F'\t' '{ if (tolower($4) ~ /deprecat|will be removed|this is an error/) print $1 " [" $2 "]: " $4 }' "$w" > "$at"
+          count() { LC_ALL=C sort "$1" | LC_ALL=C uniq -c | sort -rn | sed 's/^ *//'; }
+          lines() { awk 'END { print NR }' "$1"; }
+          # Workflow-command data: % first, then CR and LF
+          esc() { local s=${1//'%'/'%25'}; s=${s//$'\r'/'%0D'}; printf '%s' "${s//$'\n'/'%0A'}"; }
+          nd=$(lines "$dep"); n=$(( nd + $(lines "$other") ))
+          {
+            echo "### Warnings in the snippet run: $n in all, $nd announcing a deprecation"
+            if [ "$nd" -gt 0 ]; then
+              echo; echo "Deprecations (count, warning):"; echo; echo '```'; count "$dep" | tr '\r' ' '; echo '```'
+              echo; echo "Where (page and first state of the snippet, warning):"; echo; echo '```'; sort -u "$at" | tr '\r' ' '; echo '```'
+            fi
+            if [ "$n" -gt "$nd" ]; then echo; echo "Other warnings (count, warning):"; echo; echo '```'; count "$other" | tr '\r' ' '; echo '```'; fi
+            if [ "$RUN_OUTCOME" = failure ]; then echo; echo "A snippet raised an error; the step \"Run the snippets\" lists each one."; fi
+          } >> "$GITHUB_STEP_SUMMARY"
+          count "$dep" | while IFS= read -r l; do echo "::warning title=Deprecation (snippets)::$(esc "$l")"; done
+          count "$other" | while IFS= read -r l; do echo "::warning title=Warning (snippets)::$(esc "$l")"; done
+          if [ "$nd" -gt 0 ]; then
+            echo "A warning in the snippet run announces a deprecation:"; count "$dep" | tr '\r' ' '; exit 1
+          fi
+          if [ "$RUN_OUTCOME" = failure ]; then echo "A snippet raised an error."; exit 1; fi
+      # The issue is found by its exact title among the open ones, so no label has to exist.
+      - name: Report the deprecation in an issue
+        if: ${{ failure() && steps.warnings.outcome == 'failure' && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dep="$RUNNER_TEMP/deprecations.txt"; at="$RUNNER_TEMP/deprecated-in.txt"
+          title="Oracle (develop): a printed snippet announces a deprecation or fails to run"
+          body="$RUNNER_TEMP/issue-body.md"
+          {
+            echo "Running the \"In bmm\" snippets of the pages against bmm develop raised a deprecation, by bmm or a dependency, or a snippet failed with an error."
+            if [ -s "$dep" ]; then
+              echo "Each line is a count and the warning, as \`call: message\` or the message alone."
+              echo
+              echo '```'
+              LC_ALL=C sort "$dep" | LC_ALL=C uniq -c | sort -rn | sed 's/^ *//' | tr '\r' ' '
+              echo '```'
+              echo
+              echo "Printed on (page and first state of the snippet):"
+              echo
+              echo '```'
+              sort -u "$at" | tr '\r' ' '
+              echo '```'
+            fi
+            if grep -q '^::error::' "$RUNNER_TEMP/check.log" 2>/dev/null; then
+              echo
+              echo "Snippets that failed:"
+              echo
+              echo '```'
+              grep '^::error::' "$RUNNER_TEMP/check.log" | sed 's/^::error:://' | tr '\r' ' '
+              echo '```'
+            fi
+            echo
+            echo "Run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          } > "$body"
+          # Listed first, so a failing gh stops the step instead of reading as "no open issue"
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --limit 1000 --json number,title \
+            --jq '.[] | [.number, .title] | @tsv')
+          n=$(printf '%s\n' "$open" | awk -F'\t' -v t="$title" '$2 == t { print $1; exit }')
+          if [ -n "$n" ]; then
+            gh issue comment "$n" --repo "$GITHUB_REPOSITORY" --body-file "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body-file "$body"
+          fi
