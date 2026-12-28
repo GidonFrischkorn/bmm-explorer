@@ -1009,4 +1009,53 @@ if (has_since("rtcc", "1.5.0")) {
   write_fx("tcc_counts", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "")))
 } else cat("tcc_counts skipped: this bmm lacks rtcc()\n")
 
+# --- ezcdm -------------------------------------------------------------------
+# The EZ circular diffusion model (bmm 1.5.0): .ezcdm_moments() (the von Mises concentration, log I0, R = I1 / I0 and the
+# moments of the response time, in bmm's four regimes: kappa below 0.01, below 0.25, 0.25 to 100, above 100, and the
+# switch to bmm's own large-kappa expansion above 1000), the Bessel functions the port rebuilds
+# (besselI(expon.scaled = TRUE)), the angle summaries' variances through I2 / I0, and dezcdm(). Sliders: drift
+# exp(0.5 +- 3), bound exp(0.5 +- 3), ndt exp(-1.5 +- 1.5) from bmm's default priors; the grids reach beyond them.
+if (has_since("dezcdm", "1.5.0")) {
+  cells <- list()
+  ezcdm_kappa <- c(1e-6, 1e-4, .005, .0099, .0101, .1, .2499, .2501, .5, 1, 2, 5, 10, 30, 31, 99.9, 100.1, 150, 500, 999, 1001,
+                   1100, 1e4)
+  for (b in c(.0498, .5, 1.65, 20.1)) for (ndt in c(.0498, .3, 1)) {
+    m <- bmm:::.ezcdm_moments(ezcdm_kappa / b, b, ndt)
+    cells[[length(cells) + 1]] <- list(fn = "ezcdm_moments", args = list(drift = ezcdm_kappa / b, bound = b, ndt = ndt),
+      moments = m[c("kappa", "log_I0", "R", "MRT", "VRT", "k3", "k4")])
+  }
+  # drifts of the page's own range at three bounds, the slider corners included
+  ezcdm_drift <- c(.0821, .2, .5, 1, 1.65, 3, 10, 33.1)
+  for (b in c(.0498, 1, 20.1)) {
+    m <- bmm:::.ezcdm_moments(ezcdm_drift, b, .3)
+    cells[[length(cells) + 1]] <- list(fn = "ezcdm_moments", args = list(drift = ezcdm_drift, bound = b, ndt = .3),
+      moments = m[c("kappa", "log_I0", "R", "MRT", "VRT", "k3", "k4")])
+  }
+  # the scaled Bessel functions at and around the port's switch (k = 30), up to 1e4 (besselI() returns 0 from 1e5 on, which
+  # is why bmm switches to its own expansion above 1000)
+  bk <- c(1e-10, 1e-3, .1, .5, 1, 2, 5, 10, 20, 29.99, 30, 30.01, 31, 50, 100, 300, 700, 1e3, 1e4)
+  cells[[length(cells) + 1]] <- list(fn = "ezcdm_bessel", args = list(kappa = bk),
+    i0 = besselI(bk, 0, expon.scaled = TRUE), i1 = besselI(bk, 1, expon.scaled = TRUE), i2 = besselI(bk, 2, expon.scaled = TRUE))
+  # dezcdm(): both versions (they differ in the drift angle only: 3par fixes it at 0), trial counts from 3 to 500,
+  # observed statistics at the expected values and away from them, var_angle at 0 and 1, mean_angle on both sides of
+  # the drift angle and at +-pi, observed var_rt and mean_rt far from the expected ones.
+  ezcdm_par <- list(c(.5, 1, .3, 0), c(.0821, 20.1, .0498, 0), c(33.1, .0498, 1, 0), c(1.65, 1.65, .3, 0),
+                    c(.2, .5, .1, 0), c(3, 1, .2, 0), c(10, 3, .3, 0), c(.0821, .0498, .05, 0), c(33.1, 20.1, 1, 0))
+  ezcdm_par4 <- list(c(.5, 1, .3, 1.2), c(2, 1.5, .3, -2.9), c(.0821, 5, .1, 2.5), c(1.65, 1.65, .3, .3), c(10, 3, .5, -.7))
+  n_trials <- c(3, 3, 20, 100, 100, 500, 500, 100)
+  var_angle <- function(R) c(1 - R, 0, 1, .5, 1 - R, 1 - R * .9, 1 - R, .02)
+  for (ver in c("3par", "4par")) for (p in if (ver == "3par") ezcdm_par else ezcdm_par4) {
+    m <- bmm:::.ezcdm_moments(p[1], p[2], p[3])
+    mean_angle <- p[4] + c(0, .5, -.3, pi - p[4], 0, .1, -.05, 3)
+    mean_angle <- ifelse(mean_angle > pi, mean_angle - 2 * pi, mean_angle)
+    mean_rt <- m$MRT + sqrt(m$VRT / n_trials) * c(0, 1, -1, 0, 3, .5, 0, -6)
+    var_rt <- m$VRT * c(1, .8, 1.3, 1, 2.5, 1, .5, 1)
+    va <- var_angle(m$R)
+    cells[[length(cells) + 1]] <- list(fn = "dezcdm", args = list(mean_angle = mean_angle, var_angle = va, mean_rt = mean_rt,
+      var_rt = var_rt, n_trials = n_trials, drift = p[1], bound = p[2], ndt = p[3], driftangle = p[4], version = ver),
+      logd = dezcdm(mean_angle, va, mean_rt, var_rt, n_trials, p[1], p[2], p[3], driftangle = p[4], log = TRUE))
+  }
+  write_fx("ezcdm", cells, extra = list(bmm_source = Sys.getenv("BMM_FIXTURE_SOURCE", "bmm develop")))
+} else cat("ezcdm      skipped: this bmm lacks dezcdm()\n")
+
 cat("bmm", version, "->", out, "\n")

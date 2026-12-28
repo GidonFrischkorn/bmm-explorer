@@ -54,6 +54,9 @@ after the first names a model above it and says what it adds to that model or do
   - [`ezdm`](models/ezdm.qmd): what probability of each response and what mean and variance of the
     response times follow from the drift, the boundary, the non-decision time and, in `4par`, the
     starting point?
+  - [`ezcdm`](models/ezcdm.qmd): `ezdm` for a response on a circle, such as a colour on a wheel: the angle's
+    circular mean and variance join the mean and variance of the response times, and the bound becomes a
+    circle. How do the drift and the bound shape both?
   - [`ddm`](models/ddm.qmd): the diffusion model that `ezdm` summarises, adding the whole response-time
     distribution of both responses. How do speed and accuracy trade as the boundary moves?
   - [`cswald`](models/cswald.qmd): a simpler alternative to `ddm` for tasks with few errors: an error is
@@ -109,6 +112,9 @@ The same models by family, with what each page shows.
 - [EZ Diffusion Model (`ezdm`)](models/ezdm.qmd): the diffusion model's probability of an upper
   response and the mean and variance of the response times in closed form, and how far the observed
   ones scatter around them for a given number of trials per cell.
+- [EZ Circular Diffusion Model (`ezcdm`)](models/ezcdm.qmd): `ezdm` for continuous report: the circular mean
+  and variance of the response angles and the mean and variance of the response times in closed form, and how far
+  the observed ones scatter around them for a given number of trials per cell.
 - [Censored Shifted Wald Model (`cswald`)](models/cswald.qmd): evidence for the correct response
   accumulates to one boundary, errors censored or racing; compared with the diffusion model.
 - [Diffusion Decision Model (`ddm`)](models/ddm.qmd): response-time densities of both responses, and how

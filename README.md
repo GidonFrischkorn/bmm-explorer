@@ -22,7 +22,7 @@ Thirteen model pages are live. A page for a model is deployed once the model is 
 | `mixture2p`, `mixture3p`, `sdm` | [mixture2p](models/mixture2p.qmd), [mixture3p](models/mixture3p.qmd), [sdm](models/sdm.qmd) | none for `sdm`, and for `mixture2p` in its default version; `mixture2p` and `mixture3p` have capacity versions (`slot`, `slot_averaging`) that depend on set size; for `mixture3p` the non-targets' colours and their number (set size); variable precision (`tau`) on `mixture2p`, `mixture3p` and `imm` |
 | `tcc` | [tcc](models/tcc.qmd) | the number of options on the wheel (`n_options`) and the similarity function; set size only through `d` |
 | `sdt_yn`, `sdt_mafc`, `sdt_rating`, `sdt_ranking` | [sdt_yn](models/sdt_yn.qmd), [sdt_mafc](models/sdt_mafc.qmd), [sdt_rating](models/sdt_rating.qmd), [sdt_ranking](models/sdt_ranking.qmd) | none for `sdt_yn`; `m` for `sdt_mafc` and `sdt_ranking`; the number of thresholds for `sdt_rating` |
-| `ezdm`, `cswald`, `ddm` | [ezdm](models/ezdm.qmd), [cswald](models/cswald.qmd), [ddm](models/ddm.qmd) | trials per cell for `ezdm`; none for `cswald` and `ddm` |
+| `ezdm`, `ezcdm`, `cswald`, `ddm` | [ezdm](models/ezdm.qmd), [ezcdm](models/ezcdm.qmd), [cswald](models/cswald.qmd), [ddm](models/ddm.qmd) | trials per cell for `ezdm` and `ezcdm`; none for `cswald` and `ddm` |
 
 Next: the parameter lists and slider ranges read from bmm's model specification
 instead of typed by hand; a copyable [bmmtools](https://github.com/GidonFrischkorn/bmmtools) call that

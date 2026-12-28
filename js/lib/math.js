@@ -241,3 +241,39 @@ export function qgamma(p, shape, rate = 1) {
   }
   return NaN;
 }
+
+// exp(-k) I0(k), exp(-k) I1(k) and their ratio R = I1 / I0, k >= 0, to a few units in the last place (R's
+// besselI(k, nu, expon.scaled = TRUE)). Up to k = 30 the power series, whose terms are all positive, summed in
+// reverse order (smallest first) and the ratio taken before the scaling, so that it carries one rounding, not three; beyond it
+// Hankel's asymptotic series, summed up to its smallest term (below 1e-26 relative at k = 30, and smaller as k
+// grows), so the result does not depend on a fixed number of terms. No overflow at any k: the scaling is applied
+// before the sum above 30, and the series stays below exp(30) under it.
+export function besselI01Scaled(k) {
+  if (k <= 30) {
+    const q = k * k / 4, t0 = [1], t1 = [k / 2];
+    for (let j = 1; j < 1000; j++) {
+      t0.push(t0[j - 1] * q / (j * j));
+      t1.push(t1[j - 1] * q / (j * (j + 1)));
+      if (t0[j] < 1e-18 * t0[0] && t1[j] <= 1e-18 * t1[0] + 1e-300) break;
+    }
+    const sum = t => t.reduceRight((s, v) => s + v, 0);
+    const s0 = sum(t0), s1 = sum(t1), e = Math.exp(-k);
+    return { i0: s0 * e, i1: s1 * e, R: s1 / s0 };
+  }
+  // Two series, ν = 0 and ν = 1, with the same number of terms (the shorter one's smallest term ends both). R is
+  // taken as 1 - (S0 - S1) / S0, the difference of the sums formed term by term, so that R carries the single rounding
+  // of that last subtraction (about 1e-16) and not the three of a quotient of two sums; the cumulants of the response
+  // time cancel by up to a factor of 1e6 near kappa 100, which turns a rounding of R into a relative 1e-10.
+  const a = [1], b = [1];
+  for (let j = 1; j < 200; j++) {
+    a.push(a[j - 1] * ((2 * j - 1) ** 2) / (8 * j * k));
+    b.push(b[j - 1] * ((2 * j - 1) ** 2 - 4) / (8 * j * k));
+    if (Math.abs(a[j]) >= Math.abs(a[j - 1]) && j > 1 || Math.abs(a[j]) < 1e-17 && Math.abs(b[j]) < 1e-17) break;
+  }
+  if (Math.abs(a[a.length - 1]) >= Math.abs(a[a.length - 2])) { a.pop(); b.pop(); }
+  let s0 = 0, s1 = 0, d = 0;
+  for (let j = a.length - 1; j >= 1; j--) { s0 += a[j]; s1 += b[j]; d += a[j] - b[j]; }
+  s0 += 1; s1 += 1;
+  const c = 1 / Math.sqrt(2 * Math.PI * k);
+  return { i0: s0 * c, i1: s1 * c, R: 1 - d / s0 };
+}

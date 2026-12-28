@@ -2402,6 +2402,187 @@
     }
    ]
   },
+  "models/ezcdm": {
+   "states": [
+    {
+     "name": "note open: version",
+     "steps": [
+      {
+       "note": "ezcdm-version-info"
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-version-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "note open: driftangle (4par)",
+     "steps": [
+      {
+       "click": "input[name=\"ezcdm-version\"][value=\"4par\"]"
+      },
+      {
+       "note": "ezcdm-driftangle-info"
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-driftangle-info",
+       "hidden",
+       false
+      ]
+     ]
+    },
+    {
+     "name": "4-parameter version",
+     "steps": [
+      {
+       "click": "input[name=\"ezcdm-version\"][value=\"4par\"]"
+      }
+     ],
+     "expect": [
+      [
+       "input[name=\"ezcdm-version\"][value=\"4par\"]",
+       "checked",
+       true
+      ],
+      [
+       "#ezcdm-driftangle",
+       "visible",
+       true
+      ],
+      [
+       "#ezcdm-code",
+       "text",
+       "version = \"4par\""
+      ]
+     ]
+    },
+    {
+     "name": "4-parameter version, driftangle 3 (bias beyond a quarter circle)",
+     "steps": [
+      {
+       "click": "input[name=\"ezcdm-version\"][value=\"4par\"]"
+      },
+      {
+       "number": [
+        "#ezcdm-driftangle-num",
+        "3"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-driftangle",
+       "visible",
+       true
+      ],
+      [
+       "#ezcdm-code",
+       "text",
+       "driftangle = 3"
+      ]
+     ]
+    },
+    {
+     "name": "3 trials",
+     "steps": [
+      {
+       "number": [
+        "#ezcdm-n-num",
+        "3"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-code",
+       "text",
+       "n_trials = 3"
+      ]
+     ]
+    },
+    {
+     "name": "500 trials, corner of the ranges: drift 33.1, bound 20.1 (kappa 665)",
+     "steps": [
+      {
+       "number": [
+        "#ezcdm-drift-num",
+        "33.1"
+       ]
+      },
+      {
+       "number": [
+        "#ezcdm-bound-num",
+        "20.1"
+       ]
+      },
+      {
+       "number": [
+        "#ezcdm-n-num",
+        "500"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-code",
+       "text",
+       "drift = 33.1"
+      ]
+     ]
+    },
+    {
+     "name": "corner of the ranges: drift 0.0821, bound 0.0498, ndt 1 (kappa 0.004)",
+     "steps": [
+      {
+       "number": [
+        "#ezcdm-drift-num",
+        "0.0821"
+       ]
+      },
+      {
+       "number": [
+        "#ezcdm-bound-num",
+        "0.0498"
+       ]
+      },
+      {
+       "number": [
+        "#ezcdm-ndt-num",
+        "1"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#ezcdm-code",
+       "text",
+       "bound = 0.0498"
+      ]
+     ]
+    },
+    {
+     "name": "out of range: n_trials 2",
+     "steps": [
+      {
+       "number": [
+        "#ezcdm-n-num",
+        "2"
+       ]
+      }
+     ],
+     "expect": [
+      "#ezcdm-n-num.ex-invalid",
+      ".ex-dash.ex-stale"
+     ]
+    }
+   ]
+  },
   "models/cswald": {
    "states": [
     {

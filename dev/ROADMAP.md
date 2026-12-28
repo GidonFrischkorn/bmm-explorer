@@ -62,6 +62,7 @@ Then the five sections:
 | mixture3p (`slot`, `slot_averaging`) | set size and the non-targets' colours; the set size is the number of colours in `mu`, and the weight of memory follows `K` and set size, shared between target and non-targets by `ptarget` | the same four weights against set size 1 to 8, now moving with `K` |
 | TCC | `n_options` and the similarity function (given, not estimated); set size only through `d` | the share of responses within ±20° across `n_options`, now and at the starting values; the paragraph on set size entering through `d` |
 | ezdm | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed accuracy and mean rt across trial counts |
+| ezcdm (bmm 1.5.0) | `n_trials` (the sampling spread of the summary statistics, not their expected values) | ±2 SD of the observed mean cosine of the angles and of the observed mean rt across trial counts |
 | cswald, DDM | none | the paragraph; speed/accuracy (DDM) and the diffusion-model comparison (cswald) in the fourth panel |
 
 ## Milestones
