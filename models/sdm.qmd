@@ -155,10 +155,10 @@ in both, so switching leaves `c` as it is. bmm converts with `c_sqrtexp2bessel()
 <script type="module" src="../js/pages/sdm.js"></script>
 ```
 
-The code updates with the controls. `dsdm()` returns the density of the response error in radians, in
-the parametrization chosen above. `sdm()` defines the model for a data set in which each row is a
-trial and `resp_error` holds the response error in radians; the model it fits uses the `sqrtexp`
-parametrization, so under `bessel` the code also shows `c` converted. `bmf()` writes the formula
+The code updates with the controls. `dsdm()` returns the density of the response error in radians.
+It takes `c` in the `sqrtexp` parametrization, as does the model `sdm()` fits, so under `bessel` the
+code first converts `c` with `c_bessel2sqrtexp()`. `sdm()` defines the model for a data set in which
+each row is a trial and `resp_error` holds the response error in radians. `bmf()` writes the formula
 and `bmm()` estimates the parameters; `my_data` stands for your own data, and fitting runs Stan
 through brms. See the [SDM article](https://venpopov.com/bmm/articles/bmm_sdm_simple.html) and the
 reference pages for [`sdm()`](https://venpopov.com/bmm/reference/sdm.html) and
