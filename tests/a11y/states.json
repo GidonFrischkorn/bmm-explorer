@@ -265,6 +265,91 @@
       "#m3-set-size-num.ex-invalid",
       ".ex-dash.ex-stale"
      ]
+    },
+    {
+     "name": "n_other 0",
+     "steps": [
+      {
+       "number": [
+        "#m3-n-other-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#m3-code",
+       "text",
+       "num_options = c(1, 0,"
+      ]
+     ]
+    },
+    {
+     "name": "complex span, softmax",
+     "steps": [
+      {
+       "click": "input[name=\"m3-version\"][value=\"cs\"]"
+      },
+      {
+       "click": "input[name=\"m3-rule\"][value=\"softmax\"]"
+      }
+     ],
+     "expect": [
+      [
+       "#m3-code",
+       "text",
+       "choice_rule = \"softmax\""
+      ],
+      [
+       "#m3-code",
+       "text",
+       "version = \"cs\""
+      ]
+     ]
+    },
+    {
+     "name": "complex span, gaussian",
+     "steps": [
+      {
+       "click": "input[name=\"m3-version\"][value=\"cs\"]"
+      },
+      {
+       "click": "input[name=\"m3-rule\"][value=\"gaussian\"]"
+      }
+     ],
+     "expect": [
+      [
+       "#m3-code",
+       "text",
+       "choice_rule = \"gaussian\""
+      ],
+      [
+       "#m3-code",
+       "text",
+       "version = \"cs\""
+      ]
+     ]
+    },
+    {
+     "name": "complex span, n_dist_context 0",
+     "steps": [
+      {
+       "click": "input[name=\"m3-version\"][value=\"cs\"]"
+      },
+      {
+       "number": [
+        "#m3-n-dc-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#m3-code",
+       "text",
+       "num_options = c(1, 0,"
+      ]
+     ]
     }
    ],
    "focus": {
@@ -393,6 +478,42 @@
        "#mpt-bars > desc",
        "text",
        "correct 0.50, other list items 0.40, lures 0.10."
+      ]
+     ]
+    },
+    {
+     "name": "n_other 0",
+     "steps": [
+      {
+       "number": [
+        "#mpt-n-other-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mpt-code",
+       "text",
+       "other list items"
+      ]
+     ]
+    },
+    {
+     "name": "n_npl 0",
+     "steps": [
+      {
+       "number": [
+        "#mpt-n-npl-num",
+        "0"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mpt-code",
+       "text",
+       "0 lures"
       ]
      ]
     }
@@ -648,6 +769,24 @@
      "expect": [
       "#imm-tau-num.ex-invalid",
       ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "set size 2",
+     "steps": [
+      {
+       "number": [
+        "#imm-set-size-num",
+        "2"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#imm-code",
+       "text",
+       "nt_features = \"nt_col1\""
+      ]
      ]
     }
    ],
@@ -1294,6 +1433,42 @@
       "#mix3-set-size-num.ex-invalid",
       ".ex-dash.ex-stale"
      ]
+    },
+    {
+     "name": "set size 2",
+     "steps": [
+      {
+       "number": [
+        "#mix3-set-size-num",
+        "2"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-code",
+       "text",
+       "nt_features = \"nt_col1\""
+      ]
+     ]
+    },
+    {
+     "name": "p_mem + p_nt at 1",
+     "steps": [
+      {
+       "number": [
+        "#mix3-p_mem-num",
+        "0.67"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#mix3-code",
+       "text",
+       "p_nt = 1 - 0.67"
+      ]
+     ]
     }
    ],
    "focus": {
@@ -1576,6 +1751,63 @@
       "#sdtyn-s-num.ex-invalid",
       ".ex-dash.ex-stale"
      ]
+    },
+    {
+     "name": "gumbel_max",
+     "steps": [
+      {
+       "select": [
+        "#sdtyn-dist",
+        "gumbel_max"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtyn-code",
+       "text",
+       "dist = \"gumbel_max\""
+      ]
+     ]
+    },
+    {
+     "name": "sdratio 1.5",
+     "steps": [
+      {
+       "number": [
+        "#sdtyn-s-num",
+        "1.5"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtyn-code",
+       "text",
+       "criterion ~ 0 + condition, sdratio ~ 1"
+      ]
+     ]
+    },
+    {
+     "name": "sdratio 1.5, bias anchor",
+     "steps": [
+      {
+       "number": [
+        "#sdtyn-s-num",
+        "1.5"
+       ]
+      },
+      {
+       "click": "input[name=\"sdtyn-anchor\"][value=\"bias\"]"
+      }
+     ],
+     "expect": [
+      [
+       "#sdtyn-code",
+       "text",
+       "d ~ 0 + condition, bias ~ 1, sdratio ~ 1"
+      ]
+     ]
     }
    ],
    "focus": {
@@ -1736,6 +1968,24 @@
       "#sdtmafc-m-num.ex-invalid",
       ".ex-dash.ex-stale"
      ]
+    },
+    {
+     "name": "gumbel_min",
+     "steps": [
+      {
+       "select": [
+        "#sdtmafc-dist",
+        "gumbel_min"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtmafc-code",
+       "text",
+       "dist = \"gumbel_min\""
+      ]
+     ]
     }
    ]
   },
@@ -1890,6 +2140,60 @@
      "expect": [
       "#sdtrating-t1-num.ex-invalid",
       ".ex-dash.ex-stale"
+     ]
+    },
+    {
+     "name": "logistic",
+     "steps": [
+      {
+       "select": [
+        "#sdtrating-dist",
+        "logistic"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtrating-code",
+       "text",
+       "dist = \"logistic\""
+      ]
+     ]
+    },
+    {
+     "name": "gumbel_max",
+     "steps": [
+      {
+       "select": [
+        "#sdtrating-dist",
+        "gumbel_max"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtrating-code",
+       "text",
+       "dist = \"gumbel_max\""
+      ]
+     ]
+    },
+    {
+     "name": "sdratio 1.5",
+     "steps": [
+      {
+       "number": [
+        "#sdtrating-s-num",
+        "1.5"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#sdtrating-code",
+       "text",
+       "sdratio ~ 1"
+      ]
      ]
     }
    ],
@@ -2785,6 +3089,27 @@
        "drift 2.00, bound 1.00, non-decision time 0.14 s"
       ]
      ]
+    },
+    {
+     "name": "competing-risks version, zr moved",
+     "steps": [
+      {
+       "click": "input[name=\"cswald-version\"][value=\"crisk\"]"
+      },
+      {
+       "number": [
+        "#cswald-zr-num",
+        "0.6"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#cswald-code",
+       "text",
+       "ndt ~ 1, zr ~ 1"
+      ]
+     ]
     }
    ]
   },
@@ -2930,6 +3255,24 @@
        "#ddm-density > desc",
        "text",
        "P(upper) 0.73; mean rt 0.45 s for upper and 0.45 s for lower responses."
+      ]
+     ]
+    },
+    {
+     "name": "zr moved",
+     "steps": [
+      {
+       "number": [
+        "#ddm-zr-num",
+        "0.6"
+       ]
+      }
+     ],
+     "expect": [
+      [
+       "#ddm-code",
+       "text",
+       "ndt ~ 1, zr ~ 1"
       ]
      ]
     }
